@@ -1,0 +1,22 @@
+plugins {
+	id "java-library"
+}
+
+repositories {
+	flatDir { dirs "../../libs" }
+	mavenCentral()
+}
+
+dependencies {
+	implementation gradleApi()
+	implementation "com.google.code.gson:gson:2.11.0"
+	implementation "it.unimi.dsi:fastutil:8.5.15"
+	implementation "commons-io:commons-io:2.18.0"
+	implementation "org.mtr:Transport-Simulation-Core:Build-Tools"
+}
+
+java {
+	toolchain {
+		languageVersion.set(JavaLanguageVersion.of(21))
+	}
+}

@@ -1,0 +1,74 @@
+import org.mtr.port.ResourceConverter
+import org.mtr.port.SourceGenerator
+
+// The mod itself is compiled from the shared upstream sources in ../fabric; this project only adds the 1.7.10 mapping layer (org.mtr.mapping).
+
+final File mtrRoot = file("..")
+final File sharedJava = new File(mtrRoot, "fabric/src/main/java")
+final File sharedResources = new File(mtrRoot, "fabric/src/main/resources")
+final File overriddenJava = file("src/main/java")
+final Directory generated = layout.buildDirectory.dir("generated/mtr").get()
+final String mtrVersion = new Properties().with { properties -> new File(mtrRoot, "gradle.properties").withInputStream { properties.load(it) }; properties.version }
+
+final def generateMtrSources = tasks.register("generateMtrSources") {
+	final File output = generated.dir("sources").asFile
+	inputs.dir(new File(mtrRoot, "buildSrc/src/main/resources/schema"))
+	inputs.file(new File(mtrRoot, "fabric/src/main/KeysTemplate.java"))
+	inputs.file(new File(sharedResources, "assets/mtr/lang/en_us.json"))
+	inputs.files(fileTree(new File(mtrRoot, "website/dist")))
+	inputs.property("version", mtrVersion)
+	outputs.dir(output)
+	outputs.cacheIf { false }
+	doLast {
+		output.deleteDir()
+		new SourceGenerator(mtrRoot.toPath(), output.toPath()).generate(mtrVersion + "+1.7.10")
+	}
+}
+
+// Run this before building the website (npm ci && npm run build in ../website)
+tasks.register("generateWebsiteEntities") {
+	doLast { SourceGenerator.generateWebsiteEntities(mtrRoot.toPath()) }
+}
+
+final def convertMtrResources = tasks.register("convertMtrResources") {
+	final File fabricMain = new File(mtrRoot, "fabric/src/main")
+	final File translations = file("src/main/lang")
+	final File output = generated.dir("resources").asFile
+	inputs.dir(translations)
+	inputs.dir(new File(sharedResources, "assets/mtr/lang"))
+	inputs.dir(new File(fabricMain, "vehicle_templates"))
+	inputs.dir(new File(sharedResources, "data"))
+	inputs.file(new File(sharedResources, "assets/mtr/sounds.json"))
+	inputs.files(new File(fabricMain, "mtr_custom_resources_template.json"), new File(fabricMain, "font_template.json"))
+	outputs.dir(output)
+	doLast {
+		output.deleteDir()
+		ResourceConverter.convert(fabricMain.toPath(), translations.toPath(), output.toPath())
+	}
+}
+
+sourceSets.main {
+	java {
+		srcDir(sharedJava)
+		srcDir(generateMtrSources.map { new File(it.outputs.files.singleFile, "src/main/java") })
+		exclude { element ->
+			// A file with the same path in src/main/java replaces the shared one
+			!element.directory && element.file.toPath().startsWith(sharedJava.toPath()) && (element.path.startsWith("org/mtr/init/") || element.path.startsWith("org/mtr/mixin/") || element.path.contains("/generated/") || element.path in ["org/mtr/mod/Keys.java", "org/mtr/mod/Patreon.java"] || new File(overriddenJava, element.path).exists())
+		}
+	}
+	resources {
+		srcDir(sharedResources)
+		srcDir(convertMtrResources)
+		exclude { element -> element.path == "assets/mtr/sounds.json" && element.file.toPath().startsWith(sharedResources.toPath()) }
+		exclude "data/**", "assets/mtr/lang/*.json", "mtr.mixins.json", "fabric.mod.json", "*.accesswidener", "wthit_plugins.json"
+	}
+}
+
+tasks.named("processResources") {
+	from(new File(mtrRoot, "fabric/src/main/loot_table_templates")) { into "loot_tables" }
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.encoding = "UTF-8"
+	options.compilerArgs.addAll(["-Xmaxerrs", "2000", "-Xlint:none", "-nowarn"])
+}

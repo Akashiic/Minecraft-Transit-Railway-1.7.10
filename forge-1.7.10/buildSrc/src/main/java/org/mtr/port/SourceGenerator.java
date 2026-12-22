@@ -1,0 +1,173 @@
+package org.mtr.port;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import org.apache.commons.io.FileUtils;
+import org.gradle.api.Project;
+import org.mtr.core.Generator;
+import org.mtr.core.WebserverSetup;
+
+import java.io.IOException;
+import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Stream;
+
+/**
+ * Produces the Java sources that the upstream {@code setupFiles} task writes into the source tree. The output goes to a build directory instead, so the shared sources
+ * in {@code fabric/} are never modified.
+ */
+public final class SourceGenerator {
+
+	private final Path mtrRoot;
+	private final Path output;
+
+	/**
+	 * @param mtrRoot the root of the MTR repository
+	 * @param output  an empty directory; Java sources are written to {@code src/main/java} inside of it
+	 */
+	public SourceGenerator(Path mtrRoot, Path output) {
+		this.mtrRoot = mtrRoot;
+		this.output = output;
+	}
+
+	public void generate(String version) throws IOException {
+		final Path javaOutput = output.resolve("src/main/java/org/mtr");
+		final Path fabric = mtrRoot.resolve("fabric/src/main");
+
+		write(javaOutput.resolve("mod/Keys.java"), read(fabric.resolve("KeysTemplate.java")).replace("@version@", version).replace("@server@", "false").replace("@debug@", "false"));
+		write(javaOutput.resolve("mod/Patreon.java"), "package org.mtr.mod;public class Patreon{public final String name;public final String tierTitle;public final int tierAmount;public final int tierColor;private Patreon(String name,String tierTitle,int tierAmount,int tierColor){this.name=name;this.tierTitle=tierTitle;this.tierAmount=tierAmount;this.tierColor=tierColor;}public static Patreon[]PATREON_LIST={};}");
+		generateTranslations(fabric, javaOutput);
+
+		final Project project = createProject(mtrRoot, output);
+		Generator.generateJava(project, "schema/config", "mod/generated/config", false, "mod.config");
+		Generator.generateJava(project, "schema/resource", "mod/generated/resource", false, "core.data", "mod.resource");
+		Generator.generateJava(project, "schema/legacy", "legacy/generated/resource", false);
+		generateWebserverResources(javaOutput);
+	}
+
+	/**
+	 * Writes the TypeScript entities that the resource pack creator website is compiled with.
+	 */
+	public static void generateWebsiteEntities(Path mtrRoot) {
+		Generator.generateTypeScript(createProject(mtrRoot, mtrRoot), "schema/resource", "website/src/app/entity/generated");
+	}
+
+	/**
+	 * Same output as {@code BuildTools.generateTranslations} upstream.
+	 */
+	private static void generateTranslations(Path fabric, Path javaOutput) throws IOException {
+		final StringBuilder stringBuilder = new StringBuilder("package org.mtr.mod.generated.lang;import org.mtr.mapping.holder.MutableText;import org.mtr.mapping.holder.Text;import org.mtr.mapping.mapper.GraphicsHolder;import org.mtr.mapping.mapper.TextHelper;public interface TranslationProvider{\n");
+		JsonParser.parseString(read(fabric.resolve("resources/assets/mtr/lang/en_us.json"))).getAsJsonObject().entrySet().forEach(entry -> {
+			final String key = entry.getKey();
+			stringBuilder.append(String.format("TranslationHolder %s=new TranslationHolder(\"%s\");\n", key.replace(".", "_").toUpperCase(Locale.ENGLISH), key));
+		});
+		stringBuilder.append("class TranslationHolder{public final String key;private TranslationHolder(String key){this.key=key;}\n");
+		stringBuilder.append("public MutableText getMutableText(Object...arguments){return TextHelper.translatable(key,arguments);}\n");
+		stringBuilder.append("public Text getText(Object...arguments){return new Text(TextHelper.translatable(key,arguments).data);}\n");
+		stringBuilder.append("public String getString(Object...arguments){return getMutableText(arguments).getString();}\n");
+		stringBuilder.append("public int width(Object...arguments){return GraphicsHolder.getTextWidth(getMutableText(arguments));}\n");
+		stringBuilder.append("}}");
+		write(javaOutput.resolve("mod/generated/lang/TranslationProvider.java"), stringBuilder.toString());
+	}
+
+	/**
+	 * Embeds the resource pack creator website. It has to be built beforehand (see the README); without it the mod works, but the creator page is empty.
+	 */
+	private void generateWebserverResources(Path javaOutput) throws IOException {
+		if (Files.isDirectory(mtrRoot.resolve("website/dist/website/browser"))) {
+			final Path websiteCopy = output.resolve("website/dist/website/browser");
+			FileUtils.copyDirectory(mtrRoot.resolve("website/dist/website/browser").toFile(), websiteCopy.toFile());
+			WebserverSetup.setup(output.toFile(), "", "mod");
+		}
+		final Path webserverResources = javaOutput.resolve("mod/generated/WebserverResources.java");
+		if (!Files.exists(webserverResources)) {
+			write(webserverResources, "package org.mtr.mod.generated;public final class WebserverResources{public static String get(String resource){return null;}}");
+		}
+	}
+
+	/**
+	 * Same output as {@code BuildTools.copyVehicleTemplates} upstream.
+	 */
+	public static String generateCustomResources(Path fabric) throws IOException {
+		final List<String> vehicles = new ArrayList<>();
+		final List<Path> templates;
+		try (final Stream<Path> stream = Files.list(fabric.resolve("vehicle_templates"))) {
+			templates = stream.sorted().toList();
+		}
+
+		for (final Path template : templates) {
+			final JsonObject fileObject = JsonParser.parseString(read(template)).getAsJsonObject();
+			final JsonObject replacementObject = fileObject.getAsJsonObject("replacements");
+			final int variationCount = replacementObject.entrySet().stream().map(Map.Entry::getValue).findFirst().orElse(new JsonArray()).getAsJsonArray().size();
+
+			for (final JsonElement vehicleElement : fileObject.getAsJsonArray("vehicles")) {
+				for (int i = 0; i < variationCount; i++) {
+					final JsonObject vehicleObject = vehicleElement.getAsJsonObject();
+					final double length = replacementObject.getAsJsonArray("lengths").get(i).getAsDouble();
+					if (length > 0) {
+						final String id = vehicleObject.get("id").getAsString();
+						final String replacements = replacementObject.toString();
+						vehicleObject.addProperty("length", length);
+
+						if (replacements.contains("boat_small") && replacements.contains("boat_medium")) {
+							setBogies(vehicleObject, -1, 1);
+						} else if (replacements.contains("a320")) {
+							setBogies(vehicleObject, -14.25, -2);
+						} else if (replacements.contains("br_423")) {
+							setBogies(vehicleObject, -6, 6);
+						} else if (length <= 4 || length <= 14 && id.contains("cab_3")) {
+							setBogies(vehicleObject, 0, 0);
+						} else {
+							setBogies(
+									vehicleObject,
+									-length / 2 + (length <= 14 && (id.contains("trailer") || id.contains("cab_2")) ? 0 : 4),
+									length / 2 - (length <= 14 && (id.contains("trailer") || id.contains("cab_1")) ? 0 : 4)
+							);
+						}
+					}
+
+					String vehicle = vehicleObject.toString();
+					for (final Map.Entry<String, JsonElement> entry : replacementObject.entrySet()) {
+						vehicle = vehicle.replace(String.format("@%s@", entry.getKey()), entry.getValue().getAsJsonArray().get(i).getAsString());
+					}
+					vehicles.add(vehicle);
+				}
+			}
+		}
+
+		return read(fabric.resolve("mtr_custom_resources_template.json")).replace("\"@token@\"", String.join(",", vehicles));
+	}
+
+	private static void setBogies(JsonObject vehicleObject, double bogie1Position, double bogie2Position) {
+		vehicleObject.addProperty("bogie1Position", bogie1Position);
+		vehicleObject.addProperty("bogie2Position", bogie2Position);
+	}
+
+	/**
+	 * {@link Generator} only asks the project for its two directories: the root (schemas) and the project directory (output).
+	 */
+	private static Project createProject(Path root, Path projectDirectory) {
+		return (Project) Proxy.newProxyInstance(Project.class.getClassLoader(), new Class<?>[]{Project.class}, (proxy, method, arguments) -> switch (method.getName()) {
+			case "getRootDir" -> root.toFile();
+			case "getProjectDir" -> projectDirectory.toFile();
+			default -> throw new UnsupportedOperationException(method.getName());
+		});
+	}
+
+	static String read(Path path) throws IOException {
+		return Files.readString(path, StandardCharsets.UTF_8);
+	}
+
+	static void write(Path path, String content) throws IOException {
+		Files.createDirectories(path.getParent());
+		Files.writeString(path, content, StandardCharsets.UTF_8);
+	}
+}
