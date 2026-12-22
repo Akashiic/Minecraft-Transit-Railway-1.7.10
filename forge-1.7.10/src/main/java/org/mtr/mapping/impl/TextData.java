@@ -37,7 +37,8 @@ public final class TextData {
 	 * @param arguments may contain other {@link TextData} objects
 	 */
 	public static TextData translatable(String key, Object... arguments) {
-		return new TextData(key, true, arguments);
+		// The only vanilla translation used by the mod that has another name in this version
+		return new TextData(key.equals("selectWorld.edit") ? "selectServer.edit" : key, true, arguments);
 	}
 
 	public TextStyle getStyle() {
