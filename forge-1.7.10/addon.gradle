@@ -1,3 +1,4 @@
+import org.mtr.port.LibraryConverter
 import org.mtr.port.ResourceConverter
 import org.mtr.port.SourceGenerator
 
@@ -14,6 +15,7 @@ final def generateMtrSources = tasks.register("generateMtrSources") {
 	final File output = generated.dir("sources").asFile
 	inputs.dir(new File(mtrRoot, "buildSrc/src/main/resources/schema"))
 	inputs.file(new File(mtrRoot, "fabric/src/main/KeysTemplate.java"))
+	inputs.file(new File(sharedJava, "org/mtr/mod/Init.java"))
 	inputs.file(new File(sharedResources, "assets/mtr/lang/en_us.json"))
 	inputs.files(fileTree(new File(mtrRoot, "website/dist")))
 	inputs.property("version", mtrVersion)
@@ -47,13 +49,21 @@ final def convertMtrResources = tasks.register("convertMtrResources") {
 	}
 }
 
+tasks.register("convertSimulationCore") {
+	final File input = new File(mtrRoot, "libs/Transport-Simulation-Core-0.0.1.jar")
+	final File output = layout.buildDirectory.file("generated/mtr/libs/Transport-Simulation-Core.jar").get().asFile
+	inputs.file(input)
+	outputs.file(output)
+	doLast { LibraryConverter.convert(input.toPath(), output.toPath()) }
+}
+
 sourceSets.main {
 	java {
 		srcDir(sharedJava)
 		srcDir(generateMtrSources.map { new File(it.outputs.files.singleFile, "src/main/java") })
 		exclude { element ->
 			// A file with the same path in src/main/java replaces the shared one
-			!element.directory && element.file.toPath().startsWith(sharedJava.toPath()) && (element.path.startsWith("org/mtr/init/") || element.path.startsWith("org/mtr/mixin/") || element.path.contains("/generated/") || element.path in ["org/mtr/mod/Keys.java", "org/mtr/mod/Patreon.java"] || new File(overriddenJava, element.path).exists())
+			!element.directory && element.file.toPath().startsWith(sharedJava.toPath()) && (element.path.startsWith("org/mtr/init/") || element.path.startsWith("org/mtr/mixin/") || element.path.contains("/generated/") || element.path in ["org/mtr/mod/Init.java", "org/mtr/mod/Keys.java", "org/mtr/mod/Patreon.java"] || new File(overriddenJava, element.path).exists())
 		}
 	}
 	resources {
@@ -71,4 +81,9 @@ tasks.named("processResources") {
 tasks.withType(JavaCompile).configureEach {
 	options.encoding = "UTF-8"
 	options.compilerArgs.addAll(["-Xmaxerrs", "2000", "-Xlint:none", "-nowarn"])
+}
+
+// The convention plugin compiles for the newest version, but Java 21 has to be enough to play
+tasks.named("compileJava") {
+	options.release = 21
 }

@@ -51,6 +51,28 @@ public final class SourceGenerator {
 		Generator.generateJava(project, "schema/resource", "mod/generated/resource", false, "core.data", "mod.resource");
 		Generator.generateJava(project, "schema/legacy", "legacy/generated/resource", false);
 		generateWebserverResources(javaOutput);
+		patchInit(mtrRoot, javaOutput);
+	}
+
+	/**
+	 * The few places where 1.7.10 works too differently to hide it behind the mappings.
+	 */
+	private static void patchInit(Path mtrRoot, Path javaOutput) throws IOException {
+		String content = read(mtrRoot.resolve("fabric/src/main/java/org/mtr/mod/Init.java"));
+		// Forge blocks System.exit. The world has just been replaced, so nothing may be saved after this.
+		content = replace(content, "System.exit(0);", "cpw.mods.fml.common.FMLCommonHandler.instance().exitJava(0, true);");
+		// Dimensions of other mods are only loaded while someone is in them, but the simulation has to know all of them from the start
+		content = replace(content, "\t\t\tConfig.init(minecraftServer.getRunDirectory());", "\t\t\tMinecraftServerHelper.iterateUnloadedWorldIds(identifier -> WORLD_ID_LIST.add(getWorldId(identifier)));\n\n\t\t\tConfig.init(minecraftServer.getRunDirectory());");
+		content = replace(content, "\t\tfinal Identifier identifier = MinecraftServerHelper.getWorldId(world);\n", "\t\treturn getWorldId(MinecraftServerHelper.getWorldId(world));\n\t}\n\n\tprivate static String getWorldId(Identifier identifier) {\n");
+		content = replace(content, "RAIL_ACTION_MODULES.get(serverWorld)", "RAIL_ACTION_MODULES.compute(serverWorld, (key, module) -> module == null || !module.isInWorld(serverWorld) ? new RailActionModule(serverWorld) : module)");
+		write(javaOutput.resolve("mod/Init.java"), content);
+	}
+
+	private static String replace(String content, String target, String replacement) {
+		if (!content.contains(target)) {
+			throw new IllegalStateException(String.format("The original source has changed, cannot find: %s", target));
+		}
+		return content.replace(target, replacement);
 	}
 
 	/**

@@ -11,6 +11,7 @@ dependencies {
 	implementation gradleApi()
 	implementation "com.google.code.gson:gson:2.11.0"
 	implementation "it.unimi.dsi:fastutil:8.5.15"
+	implementation "org.ow2.asm:asm:9.7.1"
 	implementation "commons-io:commons-io:2.18.0"
 	implementation "org.mtr:Transport-Simulation-Core:Build-Tools"
 }

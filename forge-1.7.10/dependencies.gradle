@@ -8,7 +8,7 @@ dependencies {
 	// Same libraries as upstream, already relocated to org.mtr.libraries
 	shadowImplementation("org.mtr:Shadow-Libraries-net:0.0.1")
 	shadowImplementation("org.mtr:Shadow-Libraries-util:0.0.1")
-	shadowImplementation("org.mtr:Transport-Simulation-Core:0.0.1")
+	shadowImplementation(files(tasks.named("convertSimulationCore")))
 	// Only the platform independent part: tools, annotations and the OBJ reader
 	shadowImplementation("org.mtr:Minecraft-Mappings-common:0.0.1")
 

@@ -21,6 +21,17 @@ public final class MinecraftServerHelper extends DummyClass {
 		}
 	}
 
+	/**
+	 * Dimensions that are registered, but not loaded at the moment.
+	 */
+	public static void iterateUnloadedWorldIds(Consumer<Identifier> consumer) {
+		for (final int dimensionId : DimensionManager.getStaticDimensionIDs()) {
+			if (DimensionManager.getWorld(dimensionId) == null) {
+				consumer.accept(getWorldId(dimensionId));
+			}
+		}
+	}
+
 	public static void iteratePlayers(MinecraftServer minecraftServer, Consumer<ServerPlayerEntity> consumer) {
 		new ArrayList<>(minecraftServer.data.getConfigurationManager().playerEntityList).forEach(player -> consumer.accept(new ServerPlayerEntity((EntityPlayerMP) player)));
 	}
@@ -39,11 +50,15 @@ public final class MinecraftServerHelper extends DummyClass {
 	 * The vanilla dimensions have the same names as in newer versions.
 	 */
 	public static Identifier getWorldId(World world) {
-		return switch (world.data.provider.dimensionId) {
+		return getWorldId(world.data.provider.dimensionId);
+	}
+
+	private static Identifier getWorldId(int dimensionId) {
+		return switch (dimensionId) {
 			case 0 -> new Identifier("minecraft", "overworld");
 			case -1 -> new Identifier("minecraft", "the_nether");
 			case 1 -> new Identifier("minecraft", "the_end");
-			default -> new Identifier("forge", "dimension_" + world.data.provider.dimensionId);
+			default -> new Identifier("forge", "dimension_" + dimensionId);
 		};
 	}
 }

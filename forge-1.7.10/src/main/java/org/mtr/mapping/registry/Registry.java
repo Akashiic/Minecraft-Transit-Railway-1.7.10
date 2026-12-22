@@ -65,6 +65,7 @@ public final class Registry extends DummyClass {
 	public final EventRegistry eventRegistry = new EventRegistry(mainEventBus);
 	private final List<Runnable> blocksToRegister = new ArrayList<>();
 	private final List<Runnable> itemsToRegister = new ArrayList<>();
+	private final List<Runnable> commandsToRegister = new ArrayList<>();
 
 	@Nullable
 	private static Registry instance;
@@ -157,12 +158,15 @@ public final class Registry extends DummyClass {
 	}
 
 	public void registerCommand(String command, Consumer<CommandBuilder<?>> buildCommand, String... redirects) {
-		final CommandBuilder<LiteralArgumentBuilder<ICommandSender>> commandBuilder = new CommandBuilder<>(LiteralArgumentBuilder.literal(command), command);
-		buildCommand.accept(commandBuilder);
-		final LiteralCommandNode<ICommandSender> literalCommandNode = BrigadierApi.getCommandDispatcher().register(commandBuilder.argumentBuilder);
-		for (final String redirect : redirects) {
-			BrigadierApi.getCommandDispatcher().register(LiteralArgumentBuilder.<ICommandSender>literal(redirect).redirect(literalCommandNode));
-		}
+		// There is a new dispatcher every time a server starts
+		commandsToRegister.add(() -> {
+			final CommandBuilder<LiteralArgumentBuilder<ICommandSender>> commandBuilder = new CommandBuilder<>(LiteralArgumentBuilder.literal(command), command);
+			buildCommand.accept(commandBuilder);
+			final LiteralCommandNode<ICommandSender> literalCommandNode = BrigadierApi.getCommandDispatcher().register(commandBuilder.argumentBuilder);
+			for (final String redirect : redirects) {
+				BrigadierApi.getCommandDispatcher().register(LiteralArgumentBuilder.<ICommandSender>literal(redirect).redirect(literalCommandNode));
+			}
+		});
 	}
 
 	public void setupPackets(Identifier identifier) {
@@ -243,6 +247,7 @@ public final class Registry extends DummyClass {
 	public static void onServerStarting(net.minecraft.server.MinecraftServer minecraftServer) {
 		MainThreadQueue.runServerTasks();
 		if (instance != null) {
+			instance.commandsToRegister.forEach(Runnable::run);
 			instance.mainEventBus.serverStartingConsumer.accept(new MinecraftServer(minecraftServer));
 		}
 	}

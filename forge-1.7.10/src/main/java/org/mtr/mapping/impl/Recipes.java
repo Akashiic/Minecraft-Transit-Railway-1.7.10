@@ -14,6 +14,8 @@ import net.minecraftforge.oredict.OreDictionary;
 import net.minecraftforge.oredict.ShapedOreRecipe;
 import net.minecraftforge.oredict.ShapelessOreRecipe;
 import org.apache.commons.io.IOUtils;
+import org.mtr.mapping.holder.Identifier;
+import org.mtr.mapping.registry.Registry;
 import org.mtr.mapping.tool.DummyClass;
 
 import javax.annotation.Nullable;
@@ -86,7 +88,9 @@ public final class Recipes {
 	}
 
 	private static Item getItem(String name) {
-		final Item item = (Item) Item.itemRegistry.getObject(name);
+		// Forge does not allow registering items with the namespace of another mod, so those of this mod may have a different name
+		final Item mappedItem = Registry.getItems().get(new Identifier(name));
+		final Item item = mappedItem == null ? (Item) Item.itemRegistry.getObject(name) : mappedItem;
 		if (item == null) {
 			throw new IllegalArgumentException(String.format("Unknown item %s", name));
 		}
