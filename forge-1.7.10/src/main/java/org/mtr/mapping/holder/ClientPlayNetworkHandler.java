@@ -2,6 +2,7 @@ package org.mtr.mapping.holder;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.network.NetHandlerPlayClient;
+import org.mtr.mapping.impl.PlayerIdentity;
 import org.mtr.mapping.tool.HolderBase;
 
 import javax.annotation.Nullable;
@@ -19,6 +20,6 @@ public final class ClientPlayNetworkHandler extends HolderBase<NetHandlerPlayCli
 	@Nullable
 	public PlayerListEntry getPlayerListEntry(UUID uuid) {
 		final Minecraft minecraft = Minecraft.getMinecraft();
-		return minecraft.thePlayer == null || minecraft.playerController == null || !minecraft.thePlayer.getUniqueID().equals(uuid) ? null : new PlayerListEntry(minecraft.playerController.currentGameType);
+		return minecraft.thePlayer == null || minecraft.playerController == null || !PlayerIdentity.getUuid(minecraft.thePlayer).equals(uuid) ? null : new PlayerListEntry(minecraft.playerController.currentGameType);
 	}
 }

@@ -3,6 +3,7 @@ package org.mtr.mapping.holder;
 import net.minecraft.client.entity.EntityClientPlayerMP;
 import org.mtr.mapping.impl.PlayerUtilities;
 import org.mtr.mapping.impl.WorldUtilities;
+import org.mtr.mapping.impl.PlayerIdentity;
 import org.mtr.mapping.tool.HolderBase;
 
 import java.util.UUID;
@@ -38,7 +39,7 @@ public final class ClientPlayerEntity extends HolderBase<EntityClientPlayerMP> {
 	}
 
 	public UUID getUuid() {
-		return data.getUniqueID();
+		return PlayerIdentity.getUuid(data);
 	}
 
 	public float getForwardSpeedMapped() {

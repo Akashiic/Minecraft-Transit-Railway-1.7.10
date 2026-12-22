@@ -1,6 +1,7 @@
 package org.mtr.mapping.holder;
 
 import org.mtr.mapping.impl.WorldUtilities;
+import org.mtr.mapping.impl.PlayerIdentity;
 import org.mtr.mapping.tool.HolderBase;
 
 import java.util.UUID;
@@ -24,7 +25,7 @@ public class Entity extends HolderBase<net.minecraft.entity.Entity> {
 	}
 
 	public UUID getUuid() {
-		return data.getUniqueID();
+		return PlayerIdentity.getUuid(data);
 	}
 
 	public double getX() {

@@ -4,6 +4,7 @@ import com.mojang.authlib.GameProfile;
 import net.minecraft.entity.player.EntityPlayer;
 import org.mtr.mapping.impl.PlayerUtilities;
 import org.mtr.mapping.impl.WorldUtilities;
+import org.mtr.mapping.impl.PlayerIdentity;
 import org.mtr.mapping.tool.HolderBase;
 
 import java.util.UUID;
@@ -35,7 +36,7 @@ public final class PlayerEntity extends HolderBase<EntityPlayer> {
 	}
 
 	public UUID getUuid() {
-		return data.getUniqueID();
+		return PlayerIdentity.getUuid(data);
 	}
 
 	public boolean isCreative() {

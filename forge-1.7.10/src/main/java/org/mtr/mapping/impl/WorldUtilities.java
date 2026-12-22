@@ -148,7 +148,7 @@ public final class WorldUtilities {
 	@Nullable
 	public static EntityPlayer getPlayer(World world, UUID uuid) {
 		for (final Object player : world.playerEntities) {
-			if (((EntityPlayer) player).getUniqueID().equals(uuid)) {
+			if (PlayerIdentity.getUuid((EntityPlayer) player).equals(uuid)) {
 				return (EntityPlayer) player;
 			}
 		}

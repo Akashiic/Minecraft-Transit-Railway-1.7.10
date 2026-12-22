@@ -5,6 +5,7 @@ import org.mtr.mapping.holder.BlockPos;
 import org.mtr.mapping.holder.Entity;
 import org.mtr.mapping.holder.ItemStack;
 import org.mtr.mapping.holder.ServerWorld;
+import org.mtr.mapping.impl.PlayerIdentity;
 import org.mtr.mapping.tool.DummyClass;
 
 import java.util.ArrayList;
@@ -25,7 +26,7 @@ public final class EntityHelper extends DummyClass {
 	static boolean isRenderingHiddenPlayer;
 
 	public static boolean isHidden(net.minecraft.entity.Entity entity) {
-		return !HIDDEN_PLAYERS.isEmpty() && HIDDEN_PLAYERS.contains(entity.getUniqueID());
+		return !HIDDEN_PLAYERS.isEmpty() && HIDDEN_PLAYERS.contains(PlayerIdentity.getUuid(entity));
 	}
 
 	/**
