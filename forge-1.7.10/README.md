@@ -1,0 +1,55 @@
+# Minecraft Transit Railway for Minecraft 1.7.10
+
+This project builds the mod in this repository (the same code as the Fabric and Forge versions) for Minecraft 1.7.10 with Java 21, on top of the GTNH stack.
+
+## Playing
+
+Put these in the `mods` folder of both the server and the client:
+
+| Mod | Tested version |
+| --- | --- |
+| Minecraft Transit Railway | the jar built below |
+| [lwjgl3ify](https://github.com/GTNewHorizons/lwjgl3ify) | 3.1.2 |
+| [GTNHLib](https://github.com/GTNewHorizons/GTNHLib) | 0.12.21 |
+| [UniMixins](https://github.com/LegacyModdingMC/UniMixins) | 0.3.1 |
+| [Hodgepodge](https://github.com/GTNewHorizons/Hodgepodge) | 2.8.31 (recommended, not required) |
+
+Minecraft Forge has to be 10.13.4.1614 and the game has to run on Java 21 or newer. lwjgl3ify explains how to start the client and the server with a modern Java version.
+
+The online system map is available at `http://localhost:8888`, as in the other versions.
+
+## Building
+
+Gradle needs Java 21 or newer and downloads the other Java versions that it needs. The website has to be built first because the jar contains it.
+
+```sh
+cd forge-1.7.10
+./gradlew generateWebsiteEntities
+npm ci --prefix ../website
+npm run build --prefix ../website
+VERSION=4.0.5-1.7.10 ./gradlew assemble
+```
+
+The mod is `build/libs/mtr-4.0.5-1.7.10.jar`. Without `VERSION`, the version is taken from Git.
+
+`./gradlew runClient21` and `./gradlew runServer21` start the game for development.
+
+## How It Works
+
+The code in `../fabric/src/main/java` only uses Minecraft through Minecraft Mappings (`org.mtr.mapping`). This project implements that library for 1.7.10, so features and fixes that are made upstream do not have to be ported one by one.
+
+- `src/main/java/org/mtr/mapping`: the implementation of Minecraft Mappings. `holder` has the classes of newer versions, `registry` and `mapper` have the API, `impl` has the logic behind them, `render` has the models and the renderer and `mixin` has the mixins.
+- `src/main/java/org/mtr/mod`: classes that replace an upstream class with the same path. Keep these as few as possible.
+- `buildSrc`: generates the source code and converts the resources (JSON models, translations, sounds, recipes and loot tables) and the bytecode of Transport Simulation Core.
+- `src/main/lang`: translations. A language that is not here uses English.
+
+A block in 1.7.10 only has 16 metadata values, so a block with more states is registered as several blocks. Only the first of them has an item.
+
+## Differences from Newer Versions
+
+- Blocks cannot be waterlogged.
+- Vanilla textures and items that do not exist in 1.7.10 are replaced by the closest ones. This also applies to the ingredients of recipes.
+- The text-to-speech option uses the speech program of the operating system because the game has no narrator.
+- The slope of an escalator is up to 1/16 of a block lower for collisions, because the step height of players is smaller.
+
+Joining a server for the first time after it starts sometimes stays on the login screen. This is an issue of Minecraft 1.7.10 and Forge that also happens without this mod; cancel and join again.

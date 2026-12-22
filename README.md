@@ -68,6 +68,10 @@ The mod jar file should be generated in the following directory:
 <root>/build/release/MTR-<fabric|forge>-<mod version>+<minecraft version>.jar
 ```
 
+#### Minecraft 1.7.10
+
+The version for Minecraft 1.7.10 has its own Gradle project. See [its README](forge-1.7.10/README.md).
+
 ## License
 
 This project is licensed under the [MIT License](https://opensource.org/licenses/MIT). All [Noto fonts](http://www.google.com/get/noto/), bundled with this mod, are licensed under the [Open Font License](http://scripts.sil.org/OFL).
