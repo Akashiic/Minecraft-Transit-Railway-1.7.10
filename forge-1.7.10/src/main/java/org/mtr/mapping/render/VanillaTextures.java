@@ -29,10 +29,14 @@ public final class VanillaTextures implements IResourcePack {
 
 	private static final String BLOCK_PATH = "textures/block/";
 	private static final String ITEM_PATH = "textures/item/";
+	private static final String BOAT_PATH = "textures/entity/boat/";
 	private static final String EXTENSION = ".png";
 	private static final int DEFAULT_SIZE = 16;
+	private static final int BOAT_WIDTH = 128;
+	private static final int BOAT_HEIGHT = 64;
 	private static final Map<String, String> ITEMS = new HashMap<>();
 	private static final Map<String, Texture> BLOCKS = new HashMap<>();
+	private static final Map<String, Texture> BOATS = new HashMap<>();
 
 	static {
 		copy("birch_log", "log_birch");
@@ -69,6 +73,18 @@ public final class VanillaTextures implements IResourcePack {
 		tint("bone_block_side", "quartz_block_lines", 0xE5E1CF, 1.5F, null);
 		tint("bone_block_top", "quartz_block_lines_top", 0xD1CEB3, 1.5F, null);
 
+		tint("cherry_planks", "planks_oak", 0xE2B2AC, 1, null);
+		tint("mangrove_planks", "planks_oak", 0x753630, 0.6F, null);
+
+		boat("acacia", () -> open("blocks", "planks_acacia"));
+		boat("birch", () -> open("blocks", "planks_birch"));
+		boat("cherry", BLOCKS.get("cherry_planks"));
+		boat("dark_oak", () -> open("blocks", "planks_big_oak"));
+		boat("jungle", () -> open("blocks", "planks_jungle"));
+		boat("mangrove", BLOCKS.get("mangrove_planks"));
+		boat("oak", () -> open("blocks", "planks_oak"));
+		boat("spruce", () -> open("blocks", "planks_spruce"));
+
 		final String[] newColors = {"white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black"};
 		for (final String color : newColors) {
 			ITEMS.put(color + "_dye", "dye_powder_" + (color.equals("light_gray") ? "silver" : color));
@@ -98,6 +114,8 @@ public final class VanillaTextures implements IResourcePack {
 			final String name = getName(path, BLOCK_PATH);
 			final Texture texture = BLOCKS.get(name);
 			return texture == null ? open("blocks", name) : texture.open();
+		} else if (path.startsWith(BOAT_PATH) && BOATS.containsKey(getName(path, BOAT_PATH))) {
+			return BOATS.get(getName(path, BOAT_PATH)).open();
 		} else {
 			throw new FileNotFoundException(path);
 		}
@@ -106,7 +124,7 @@ public final class VanillaTextures implements IResourcePack {
 	@Override
 	public boolean resourceExists(ResourceLocation location) {
 		final String path = location.getResourcePath();
-		if (!path.endsWith(EXTENSION) || !path.startsWith(BLOCK_PATH) && !path.startsWith(ITEM_PATH)) {
+		if (!path.endsWith(EXTENSION) || !path.startsWith(BLOCK_PATH) && !path.startsWith(ITEM_PATH) && !path.startsWith(BOAT_PATH)) {
 			return false;
 		}
 		try (final InputStream inputStream = getInputStream(location)) {
@@ -188,6 +206,27 @@ public final class VanillaTextures implements IResourcePack {
 				for (int y = 0; y < size; y++) {
 					final int borderBrightness = border == null ? 0 : border.getBrightness(x * DEFAULT_SIZE / size, y * DEFAULT_SIZE / size);
 					image.setRGB(x, y, adjust(color, Math.round((getBrightness(oldImage.getRGB(x, y)) - average) * contrast) + borderBrightness));
+				}
+			}
+			return write(image);
+		});
+	}
+
+	/**
+	 * In this version, there is only one kind of boat and its texture has another layout. Boats are made of planks, so the texture is filled with them.
+	 */
+	private static void boat(String name, Texture planks) {
+		BOATS.put(name, () -> {
+			final BufferedImage planksImage;
+			try (final InputStream inputStream = planks.open()) {
+				planksImage = ImageIO.read(inputStream);
+			}
+			final int size = planksImage.getWidth();
+			final int scale = Math.max(1, size / DEFAULT_SIZE);
+			final BufferedImage image = new BufferedImage(BOAT_WIDTH * scale, BOAT_HEIGHT * scale, BufferedImage.TYPE_INT_ARGB);
+			for (int x = 0; x < image.getWidth(); x++) {
+				for (int y = 0; y < image.getHeight(); y++) {
+					image.setRGB(x, y, planksImage.getRGB(x % size, y % size));
 				}
 			}
 			return write(image);
