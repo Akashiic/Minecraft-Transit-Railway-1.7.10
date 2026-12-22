@@ -52,6 +52,7 @@ public final class SourceGenerator {
 		Generator.generateJava(project, "schema/legacy", "legacy/generated/resource", false);
 		generateWebserverResources(javaOutput);
 		patchInit(mtrRoot, javaOutput);
+		patchEscalator(mtrRoot, javaOutput);
 	}
 
 	/**
@@ -66,6 +67,15 @@ public final class SourceGenerator {
 		content = replace(content, "\t\tfinal Identifier identifier = MinecraftServerHelper.getWorldId(world);\n", "\t\treturn getWorldId(MinecraftServerHelper.getWorldId(world));\n\t}\n\n\tprivate static String getWorldId(Identifier identifier) {\n");
 		content = replace(content, "RAIL_ACTION_MODULES.get(serverWorld)", "RAIL_ACTION_MODULES.compute(serverWorld, (key, module) -> module == null || !module.isInWorld(serverWorld) ? new RailActionModule(serverWorld) : module)");
 		write(javaOutput.resolve("mod/Init.java"), content);
+	}
+
+	/**
+	 * Players can only walk up half a block in 1.7.10 (0.6 blocks in newer versions). The first half of a sloped step is 9/16 above the flat step before it.
+	 */
+	private static void patchEscalator(Path mtrRoot, Path javaOutput) throws IOException {
+		String content = read(mtrRoot.resolve("fabric/src/main/java/org/mtr/mod/block/BlockEscalatorBase.java"));
+		content = replace(content, "Block.createCuboidShape(0, 0, 0, 16, 8, 16), IBlock.getVoxelShapeByDirection(0, 8, 0, 16, 15, 8,", "Block.createCuboidShape(0, 0, 0, 16, 7, 16), IBlock.getVoxelShapeByDirection(0, 7, 0, 16, 15, 8,");
+		write(javaOutput.resolve("mod/block/BlockEscalatorBase.java"), content);
 	}
 
 	private static String replace(String content, String target, String replacement) {

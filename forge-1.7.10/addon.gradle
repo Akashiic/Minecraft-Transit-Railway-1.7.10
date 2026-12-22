@@ -15,7 +15,7 @@ final def generateMtrSources = tasks.register("generateMtrSources") {
 	final File output = generated.dir("sources").asFile
 	inputs.dir(new File(mtrRoot, "buildSrc/src/main/resources/schema"))
 	inputs.file(new File(mtrRoot, "fabric/src/main/KeysTemplate.java"))
-	inputs.file(new File(sharedJava, "org/mtr/mod/Init.java"))
+	inputs.files(new File(sharedJava, "org/mtr/mod/Init.java"), new File(sharedJava, "org/mtr/mod/block/BlockEscalatorBase.java"))
 	inputs.file(new File(sharedResources, "assets/mtr/lang/en_us.json"))
 	inputs.files(fileTree(new File(mtrRoot, "website/dist")))
 	inputs.property("version", mtrVersion)
@@ -35,8 +35,10 @@ tasks.register("generateWebsiteEntities") {
 final def convertMtrResources = tasks.register("convertMtrResources") {
 	final File fabricMain = new File(mtrRoot, "fabric/src/main")
 	final File translations = file("src/main/lang")
+	final File vanillaTranslations = file("src/main/vanillaLang")
 	final File output = generated.dir("resources").asFile
 	inputs.dir(translations)
+	inputs.dir(vanillaTranslations)
 	inputs.dir(new File(sharedResources, "assets/mtr/lang"))
 	inputs.dir(new File(fabricMain, "vehicle_templates"))
 	inputs.dir(new File(sharedResources, "data"))
@@ -45,7 +47,7 @@ final def convertMtrResources = tasks.register("convertMtrResources") {
 	outputs.dir(output)
 	doLast {
 		output.deleteDir()
-		ResourceConverter.convert(fabricMain.toPath(), translations.toPath(), output.toPath())
+		ResourceConverter.convert(fabricMain.toPath(), translations.toPath(), vanillaTranslations.toPath(), output.toPath())
 	}
 }
 
@@ -63,7 +65,7 @@ sourceSets.main {
 		srcDir(generateMtrSources.map { new File(it.outputs.files.singleFile, "src/main/java") })
 		exclude { element ->
 			// A file with the same path in src/main/java replaces the shared one
-			!element.directory && element.file.toPath().startsWith(sharedJava.toPath()) && (element.path.startsWith("org/mtr/init/") || element.path.startsWith("org/mtr/mixin/") || element.path.contains("/generated/") || element.path in ["org/mtr/mod/Init.java", "org/mtr/mod/Keys.java", "org/mtr/mod/Patreon.java"] || new File(overriddenJava, element.path).exists())
+			!element.directory && element.file.toPath().startsWith(sharedJava.toPath()) && (element.path.startsWith("org/mtr/init/") || element.path.startsWith("org/mtr/mixin/") || element.path.contains("/generated/") || element.path in ["org/mtr/mod/Init.java", "org/mtr/mod/Keys.java", "org/mtr/mod/Patreon.java", "org/mtr/mod/block/BlockEscalatorBase.java"] || new File(overriddenJava, element.path).exists())
 		}
 	}
 	resources {

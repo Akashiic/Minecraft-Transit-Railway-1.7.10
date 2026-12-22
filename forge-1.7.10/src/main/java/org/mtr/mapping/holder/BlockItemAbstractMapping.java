@@ -3,6 +3,7 @@ package org.mtr.mapping.holder;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.client.renderer.texture.IIconRegister;
+import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.util.IIcon;
@@ -16,11 +17,21 @@ import java.util.List;
 public abstract class BlockItemAbstractMapping extends ItemBlock implements ItemImplementation.MappedItem {
 
 	private Identifier identifier;
+	private final CreativeTabs creativeTab;
 
 	public BlockItemAbstractMapping(Block block, ItemSettings itemSettings) {
 		super(block.data);
 		setMaxStackSize(itemSettings.data.maxCount());
-		setCreativeTab(itemSettings.data.creativeTab());
+		creativeTab = itemSettings.data.creativeTab();
+	}
+
+	/**
+	 * Vanilla uses the creative tab of the block, but blocks of this mod don't have one.
+	 */
+	@SideOnly(Side.CLIENT)
+	@Override
+	public final CreativeTabs getCreativeTab() {
+		return creativeTab;
 	}
 
 	@Override
