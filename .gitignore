@@ -56,3 +56,5 @@ mtr_custom_resources.json
 !en_us.json
 
 website/dist/
+!forge-1.7.10/src/main/lang/*.json
+!forge-1.7.10/src/main/java/org/mtr/mixin/
