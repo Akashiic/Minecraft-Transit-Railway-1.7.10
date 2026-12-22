@@ -215,8 +215,13 @@ public final class Registry extends DummyClass {
 		return packetBufferSender;
 	}
 
+	/**
+	 * Minecraft 1.7.10 sends the whole array behind the buffer, so it must not be longer than the data. Otherwise, there would be additional bytes in the middle of data that is split into multiple packets.
+	 */
 	FMLProxyPacket wrapPacket(ByteBuf byteBuf) {
-		return new FMLProxyPacket(byteBuf, channelName);
+		final byte[] data = new byte[byteBuf.readableBytes()];
+		byteBuf.readBytes(data);
+		return new FMLProxyPacket(Unpooled.wrappedBuffer(data), channelName);
 	}
 
 	/**

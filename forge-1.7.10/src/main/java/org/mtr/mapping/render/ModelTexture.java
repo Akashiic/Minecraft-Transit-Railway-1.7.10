@@ -46,13 +46,36 @@ public final class ModelTexture extends TextureAtlasSprite {
 			try (final InputStream inputStream = resource.getInputStream()) {
 				images[0] = ImageIO.read(inputStream);
 			}
-			loadSprite(images, (AnimationMetadataSection) resource.getMetadata("animation"), anisotropicFiltering);
+			final AnimationMetadataSection animation = (AnimationMetadataSection) resource.getMetadata("animation");
+			if (animation == null) {
+				images[0] = stretchToSquare(images[0]);
+			}
+			loadSprite(images, animation, anisotropicFiltering);
 		} catch (Exception e) {
 			DummyClass.logException(e);
 			images[0] = createMissingTexture();
 			loadSprite(images, null, anisotropicFiltering);
 		}
 		return false;
+	}
+
+	/**
+	 * Textures of newer versions can have any size. Models use relative texture coordinates, so stretching the texture does not change how it looks.
+	 */
+	private static BufferedImage stretchToSquare(BufferedImage image) {
+		final int width = image.getWidth();
+		final int height = image.getHeight();
+		if (width == height) {
+			return image;
+		}
+		final int size = Math.max(width, height);
+		final BufferedImage newImage = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+		for (int x = 0; x < size; x++) {
+			for (int y = 0; y < size; y++) {
+				newImage.setRGB(x, y, image.getRGB(x * width / size, y * height / size));
+			}
+		}
+		return newImage;
 	}
 
 	private static BufferedImage createMissingTexture() {
