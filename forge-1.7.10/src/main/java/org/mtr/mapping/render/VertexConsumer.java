@@ -6,6 +6,7 @@ import org.joml.Vector3f;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.Display;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL15;
 
 import javax.annotation.Nullable;
 import java.nio.ByteBuffer;
@@ -21,6 +22,7 @@ public final class VertexConsumer {
 	private int vertexCount;
 	private ByteBuffer buffer = BufferUtils.createByteBuffer(INITIAL_CAPACITY);
 
+	private static int vertexBufferId;
 	private static ByteBuffer lineBuffer = BufferUtils.createByteBuffer(0);
 	private static final int INITIAL_CAPACITY = 0x40000;
 	private static final int STRIDE = 28;
@@ -32,6 +34,7 @@ public final class VertexConsumer {
 	 * Lines are moved this much closer to the camera so that they are not hidden by the surface that they are on.
 	 */
 	private static final float LINE_SCALE = 1 - 1F / 256;
+	private static final float SHADOW_LINE_SIZE = 1F / 32;
 	private static final float LINE_NEAR = -0.05F;
 	private static final FloatBuffer MATRIX_BUFFER = BufferUtils.createFloatBuffer(16);
 
@@ -85,30 +88,43 @@ public final class VertexConsumer {
 		renderLayer = null;
 	}
 
+	/**
+	 * The vertices are drawn from a buffer of the graphics card because Angelica does not support a {@link ByteBuffer} that contains several attributes.
+	 */
 	private static void draw(RenderLayerData renderLayer, ByteBuffer buffer, int vertexCount) {
 		DrawState.begin();
 		DrawState.apply(renderLayer);
+		if (vertexBufferId == 0) {
+			vertexBufferId = GL15.glGenBuffers();
+		}
+		GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vertexBufferId);
+		GL15.glBufferData(GL15.GL_ARRAY_BUFFER, buffer, GL15.GL_STREAM_DRAW);
 		GL11.glEnableClientState(GL11.GL_VERTEX_ARRAY);
-		buffer.position(0);
-		GL11.glVertexPointer(3, GL11.GL_FLOAT, STRIDE, buffer);
-		buffer.position(OFFSET_COLOR);
+		GL11.glVertexPointer(3, GL11.GL_FLOAT, STRIDE, 0);
 		GL11.glEnableClientState(GL11.GL_COLOR_ARRAY);
-		GL11.glColorPointer(4, GL11.GL_UNSIGNED_BYTE, STRIDE, buffer);
+		GL11.glColorPointer(4, GL11.GL_UNSIGNED_BYTE, STRIDE, OFFSET_COLOR);
 
 		if (renderLayer.type() != RenderLayerData.Type.LINES) {
-			buffer.position(OFFSET_TEXTURE);
 			GL11.glEnableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
-			GL11.glTexCoordPointer(2, GL11.GL_FLOAT, STRIDE, buffer);
+			GL11.glTexCoordPointer(2, GL11.GL_FLOAT, STRIDE, OFFSET_TEXTURE);
 		}
 		if (renderLayer.type().usesLightmap) {
-			buffer.position(OFFSET_LIGHT);
 			OpenGlHelper.setClientActiveTexture(OpenGlHelper.lightmapTexUnit);
 			GL11.glEnableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
-			GL11.glTexCoordPointer(2, GL11.GL_SHORT, STRIDE, buffer);
+			GL11.glTexCoordPointer(2, GL11.GL_SHORT, STRIDE, OFFSET_LIGHT);
 			OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
 		}
 
+		GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
+
+		final boolean isBeaconBeam = renderLayer.type() == RenderLayerData.Type.BEACON_BEAM;
+		if (isBeaconBeam) {
+			ShaderMod.beginBeaconBeam();
+		}
 		GL11.glDrawArrays(GL11.GL_QUADS, 0, vertexCount / VERTICES_PER_QUAD * VERTICES_PER_QUAD);
+		if (isBeaconBeam) {
+			ShaderMod.endBeaconBeam();
+		}
 
 		if (renderLayer.type().usesLightmap) {
 			OpenGlHelper.setClientActiveTexture(OpenGlHelper.lightmapTexUnit);
@@ -132,10 +148,10 @@ public final class VertexConsumer {
 		final Matrix4f projection = getMatrix(GL11.GL_PROJECTION_MATRIX);
 		// Shader packs render shadows without perspective
 		final boolean hasPerspective = projection.m23() != 0;
-		// The size of half the line, at a distance of one block if there is perspective
+		// The size of half the line, at a distance of one block if there is perspective. The size in pixels has no meaning in shadows.
 		final float lineWidth = DrawState.getLineWidth();
-		final float offsetX = lineWidth / Display.getWidth() / projection.m00();
-		final float offsetY = lineWidth / Display.getHeight() / projection.m11();
+		final float offsetX = hasPerspective ? lineWidth / Display.getWidth() / projection.m00() : SHADOW_LINE_SIZE;
+		final float offsetY = hasPerspective ? lineWidth / Display.getHeight() / projection.m11() : SHADOW_LINE_SIZE;
 
 		if (lineBuffer.capacity() < buffer.limit() * 2) {
 			lineBuffer = BufferUtils.createByteBuffer(buffer.limit() * 2);

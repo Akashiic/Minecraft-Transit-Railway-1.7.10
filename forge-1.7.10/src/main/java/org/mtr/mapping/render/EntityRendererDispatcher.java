@@ -3,9 +3,11 @@ package org.mtr.mapping.render;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.ResourceLocation;
+import org.mtr.mapping.holder.Vector3d;
 import org.mtr.mapping.mapper.EntityExtension;
 import org.mtr.mapping.mapper.EntityRenderer;
 import org.mtr.mapping.mapper.GraphicsHolder;
+import org.mtr.mod.config.Config;
 
 import javax.annotation.Nullable;
 import java.util.HashMap;
@@ -30,6 +32,15 @@ public final class EntityRendererDispatcher extends Render {
 			if (renderer != null) {
 				final int light = entity.getBrightnessForRender(tickDelta);
 				GraphicsHolder.createForWorld(x, y, z, graphicsHolder -> renderer.render(entityExtension, yaw, tickDelta, graphicsHolder, light));
+				if (!ShaderMod.isRenderingShadows()) {
+					BlockEntityRendererDispatcher.beginFrame();
+				} else if (!Config.getClient().getDisableShadowsForShaders()) {
+					BlockEntityRendererDispatcher.renderShadows(new Vector3d(
+							entity.lastTickPosX + (entity.posX - entity.lastTickPosX) * tickDelta - x,
+							entity.lastTickPosY + (entity.posY - entity.lastTickPosY) * tickDelta - y,
+							entity.lastTickPosZ + (entity.posZ - entity.lastTickPosZ) * tickDelta - z
+					), tickDelta);
+				}
 			}
 		}
 	}
