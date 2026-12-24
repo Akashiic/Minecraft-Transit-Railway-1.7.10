@@ -6,6 +6,7 @@ import net.minecraft.creativetab.CreativeTabs;
 import org.mtr.mapping.holder.Identifier;
 import org.mtr.mapping.holder.ItemStack;
 
+import java.util.List;
 import java.util.function.Supplier;
 
 public final class CreativeModeTabHolder {
@@ -23,6 +24,19 @@ public final class CreativeModeTabHolder {
 		private CreativeModeTabImplementation(String label, Supplier<ItemStack> iconSupplier) {
 			super(label);
 			this.iconSupplier = iconSupplier;
+		}
+
+		/**
+		 * Newer versions show the items in the order of registration instead of the order of their IDs.
+		 */
+		@SideOnly(Side.CLIENT)
+		@Override
+		public void displayAllReleventItems(List list) {
+			Registry.getItems().values().forEach(item -> {
+				if (item.getCreativeTab() == this) {
+					item.getSubItems(item, this, list);
+				}
+			});
 		}
 
 		@SideOnly(Side.CLIENT)
