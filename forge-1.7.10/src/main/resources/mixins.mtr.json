@@ -11,6 +11,7 @@
 		"TileEntityMixin"
 	],
 	"client": [
+		"EntityRendererMixin",
 		"LoginSuccessAccessor",
 		"NetHandlerLoginClientMixin",
 		"SoundManagerMixin"

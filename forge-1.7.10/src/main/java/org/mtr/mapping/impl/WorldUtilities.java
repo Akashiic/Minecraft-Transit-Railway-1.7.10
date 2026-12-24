@@ -58,6 +58,7 @@ public final class WorldUtilities {
 		if (world.isRemote) {
 			changed = world.setBlock(position.x(), position.y(), position.z(), state.getStoredBlock(), state.getStoredMetadata(), flags & VANILLA_FLAGS);
 		} else {
+			WaterRestorer.beforeSetBlock(world, position, state);
 			settingState++;
 			try {
 				changed = world.setBlock(position.x(), position.y(), position.z(), state.getStoredBlock(), state.getStoredMetadata(), flags & VANILLA_FLAGS);
@@ -114,11 +115,11 @@ public final class WorldUtilities {
 	 * The raw ID is used in item data and in particle events, so it has the format that Minecraft expects.
 	 */
 	public static int getRawId(StateData state) {
-		return Block.getIdFromBlock(state.getStoredBlock()) + (state.getStoredMetadata() << 12);
+		return RawId.encode(Block.getIdFromBlock(state.getStoredBlock()), state.getStoredMetadata());
 	}
 
 	public static StateData getStateFromRawId(int id) {
-		return StateData.get(Block.getBlockById(id & 0xFFF), id >> 12 & 0xF);
+		return StateData.get(Block.getBlockById(RawId.getBlockId(id)), RawId.getMetadata(id));
 	}
 
 	/**

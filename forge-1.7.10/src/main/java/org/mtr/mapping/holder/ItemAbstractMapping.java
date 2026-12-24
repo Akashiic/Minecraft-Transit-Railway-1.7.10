@@ -44,6 +44,10 @@ public abstract class ItemAbstractMapping extends net.minecraft.item.Item implem
 
 	@Override
 	public final boolean onItemUse(net.minecraft.item.ItemStack itemStack, EntityPlayer player, net.minecraft.world.World world, int x, int y, int z, int side, float hitX, float hitY, float hitZ) {
+		// Adventure mode. canPlayerEdit lets almost every item through in this version.
+		if (!player.capabilities.allowEdit) {
+			return false;
+		}
 		return useOnBlock2(new ItemUsageContext(PlacementData.ofClick(world, player, itemStack, x, y, z, side, hitX, hitY, hitZ))).isAccepted();
 	}
 

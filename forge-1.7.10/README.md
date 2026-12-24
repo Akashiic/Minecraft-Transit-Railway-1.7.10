@@ -13,6 +13,7 @@ Put these in the `mods` folder of both the server and the client:
 | [GTNHLib](https://github.com/GTNewHorizons/GTNHLib) | 0.12.21 |
 | [UniMixins](https://github.com/LegacyModdingMC/UniMixins) | 0.3.1 |
 | [Hodgepodge](https://github.com/GTNewHorizons/Hodgepodge) | 2.8.31 (recommended, not required) |
+| [EndlessIDs](https://modrinth.com/mod/endlessids) | 1.7.4 (needed if the block IDs run out), with [FalsePatternLib](https://modrinth.com/mod/fplib) 1.12.2 and [ChunkAPI](https://modrinth.com/mod/chunkapi) 0.8.4 |
 
 Minecraft Forge has to be 10.13.4.1614 and the game has to run on Java 21 or newer. lwjgl3ify explains how to start the client and the server with a modern Java version.
 
@@ -45,9 +46,13 @@ The code in `../fabric/src/main/java` only uses Minecraft through Minecraft Mapp
 
 A block in 1.7.10 only has 16 metadata values, so a block with more states is registered as several blocks. Only the first of them has an item.
 
+## Block IDs
+
+Because of this, the 194 blocks of the mod use 625 of the 4096 block IDs of vanilla. Large modpacks need EndlessIDs, which raises the limit. It was tested with all blocks of the mod above ID 4095 in the development client: placing, saving, reloading, block data in items and break particles. NotEnoughIDs was not tested.
+
 ## Differences from Newer Versions
 
-- Blocks cannot be waterlogged.
+- Blocks cannot be waterlogged. A block that is placed into a water source gives the water back when it is removed, but water does not show inside it or flow out of it.
 - Vanilla textures and items that do not exist in 1.7.10 are replaced by the closest ones. This also applies to the ingredients of recipes.
 - The text-to-speech option uses the speech program of the operating system because the game has no narrator. On Linux, one of `spd-say` (Speech Dispatcher), `espeak-ng` or `espeak` has to be installed.
 - The slope of an escalator is up to 1/16 of a block lower for collisions, because the step height of players is smaller.
