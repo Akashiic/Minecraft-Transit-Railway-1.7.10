@@ -15,6 +15,7 @@ import io.netty.buffer.Unpooled;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.network.NetHandlerPlayServer;
+import net.minecraft.network.NetworkManager;
 import net.minecraftforge.common.MinecraftForge;
 import org.mtr.mapping.holder.Block;
 import org.mtr.mapping.holder.BlockAbstractMapping;
@@ -32,6 +33,8 @@ import org.mtr.mapping.impl.ItemImplementation;
 import org.mtr.mapping.impl.ItemSettingsData;
 import org.mtr.mapping.impl.MainThreadQueue;
 import org.mtr.mapping.impl.PacketActionBarMessage;
+import org.mtr.mapping.impl.PacketCompression;
+import org.mtr.mapping.impl.PacketNoGravity;
 import org.mtr.mapping.mapper.BlockEntityExtension;
 import org.mtr.mapping.mapper.BlockItemExtension;
 import org.mtr.mapping.mapper.EntityExtension;
@@ -69,6 +72,7 @@ public final class Registry extends DummyClass {
 
 	@Nullable
 	private static Registry instance;
+	private static boolean serverStarted;
 	private static final Map<String, BiFunction<BlockPos, BlockState, ? extends BlockEntityExtension>> BLOCK_ENTITY_FACTORIES = new HashMap<>();
 	private static final Map<Identifier, BlockAbstractMapping> BLOCKS = new LinkedHashMap<>();
 	private static final Map<Identifier, net.minecraft.item.Item> ITEMS = new LinkedHashMap<>();
@@ -174,6 +178,7 @@ public final class Registry extends DummyClass {
 		channel = NetworkRegistry.INSTANCE.newEventDrivenChannel(channelName);
 		channel.register(this);
 		registerPacket(PacketActionBarMessage.class, PacketActionBarMessage::new);
+		registerPacket(PacketNoGravity.class, PacketNoGravity::new);
 	}
 
 	public <T extends PacketHandler> void registerPacket(Class<T> classObject, Function<PacketBufferReceiver, T> getInstance) {
@@ -182,7 +187,7 @@ public final class Registry extends DummyClass {
 
 	public <T extends PacketHandler> void sendPacketToClient(ServerPlayerEntity serverPlayerEntity, T data) {
 		if (channel != null && serverPlayerEntity.data.playerNetServerHandler != null) {
-			createPacket(data).send(byteBuf -> channel.sendTo(wrapPacket(byteBuf), serverPlayerEntity.data), MainThreadQueue::executeOnServer);
+			createPacket(data).send(byteBuf -> channel.sendTo(wrapPacket(byteBuf, serverPlayerEntity.data.playerNetServerHandler.netManager), serverPlayerEntity.data), MainThreadQueue::executeOnServer);
 		}
 	}
 
@@ -196,7 +201,7 @@ public final class Registry extends DummyClass {
 	}
 
 	void receivePacket(ByteBuf byteBuf, Consumer<PacketHandler> consumer, Consumer<Runnable> scheduler) {
-		PacketBufferReceiver.receive(byteBuf, packetBufferReceiver -> {
+		PacketBufferReceiver.receive(PacketCompression.decompress(byteBuf), packetBufferReceiver -> {
 			final Function<PacketBufferReceiver, ? extends PacketHandler> getPacketInstance = packets.get(packetBufferReceiver.readString());
 			if (getPacketInstance != null) {
 				consumer.accept(getPacketInstance.apply(packetBufferReceiver));
@@ -217,11 +222,12 @@ public final class Registry extends DummyClass {
 
 	/**
 	 * Minecraft 1.7.10 sends the whole array behind the buffer, so it must not be longer than the data. Otherwise, there would be additional bytes in the middle of data that is split into multiple packets.
+	 * Newer versions compress all packets, except in singleplayer.
 	 */
-	FMLProxyPacket wrapPacket(ByteBuf byteBuf) {
+	FMLProxyPacket wrapPacket(ByteBuf byteBuf, NetworkManager networkManager) {
 		final byte[] data = new byte[byteBuf.readableBytes()];
 		byteBuf.readBytes(data);
-		return new FMLProxyPacket(Unpooled.wrappedBuffer(data), channelName);
+		return new FMLProxyPacket(Unpooled.wrappedBuffer(networkManager.isLocalChannel() ? data : PacketCompression.compress(data)), channelName);
 	}
 
 	/**
@@ -259,17 +265,21 @@ public final class Registry extends DummyClass {
 
 	public static void onServerStarted(net.minecraft.server.MinecraftServer minecraftServer) {
 		if (instance != null) {
+			serverStarted = true;
 			instance.mainEventBus.serverStartedConsumer.accept(new MinecraftServer(minecraftServer));
 		}
 	}
 
 	public static void onServerStopping(net.minecraft.server.MinecraftServer minecraftServer) {
-		if (instance != null) {
+		if (instance != null && serverStarted) {
+			serverStarted = false;
 			instance.mainEventBus.serverStoppingConsumer.accept(new MinecraftServer(minecraftServer));
 		}
 	}
 
 	public static void onServerStopped(net.minecraft.server.MinecraftServer minecraftServer) {
+		// Forge does not send the previous event if the server crashes
+		onServerStopping(minecraftServer);
 		if (instance != null) {
 			instance.mainEventBus.serverStoppedConsumer.accept(new MinecraftServer(minecraftServer));
 		}

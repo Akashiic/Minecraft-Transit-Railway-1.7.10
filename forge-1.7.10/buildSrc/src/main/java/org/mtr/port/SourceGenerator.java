@@ -66,6 +66,30 @@ public final class SourceGenerator {
 		content = replace(content, "\t\t\tConfig.init(minecraftServer.getRunDirectory());", "\t\t\tMinecraftServerHelper.iterateUnloadedWorldIds(identifier -> WORLD_ID_LIST.add(getWorldId(identifier)));\n\n\t\t\tConfig.init(minecraftServer.getRunDirectory());");
 		content = replace(content, "\t\tfinal Identifier identifier = MinecraftServerHelper.getWorldId(world);\n", "\t\treturn getWorldId(MinecraftServerHelper.getWorldId(world));\n\t}\n\n\tprivate static String getWorldId(Identifier identifier) {\n");
 		content = replace(content, "RAIL_ACTION_MODULES.get(serverWorld)", "RAIL_ACTION_MODULES.compute(serverWorld, (key, module) -> module == null || !module.isInWorld(serverWorld) ? new RailActionModule(serverWorld) : module)");
+		// Nothing receives the messages of the simulation while a dimension is not loaded. Without a reply, it would keep sending updates to players that have left.
+		content = replace(content, "\t\t\tRIDING_PLAYERS.values().forEach(Runnable::run);\n", "\t\t\tRIDING_PLAYERS.values().forEach(Runnable::run);\n\t\t\tprocessMessagesOfUnloadedWorlds();\n");
+		content = replace(content, "\tprivate static void updatePlayer(", """
+			\tprivate static void processMessagesOfUnloadedWorlds() {
+			\t\tif (main != null) {
+			\t\t\tfinal java.util.Set<String> loadedWorldIds = new java.util.HashSet<>();
+			\t\t\tMinecraftServerHelper.iterateLoadedWorldIds(identifier -> loadedWorldIds.add(getWorldId(identifier)));
+			\t\t\tfor (int i = 0; i < WORLD_ID_LIST.size(); i++) {
+			\t\t\t\tif (!loadedWorldIds.contains(WORLD_ID_LIST.get(i))) {
+			\t\t\t\t\tmain.processMessagesS2C(i, queueObject -> {
+			\t\t\t\t\t\tif (queueObject.data instanceof org.mtr.core.operation.VehicleLiftResponse) {
+			\t\t\t\t\t\t\tqueueObject.runCallback(new org.mtr.core.operation.PlayerPresentResponse(""));
+			\t\t\t\t\t\t}
+			\t\t\t\t\t});
+			\t\t\t\t}
+			\t\t\t}
+			\t\t}
+			\t}
+
+			\tprivate static void updatePlayer(""".stripTrailing());
+		// Mods can create dimensions at any time in 1.7.10, but the simulation cannot add them later
+		content = replace(content, "\t\t\t\tfinal String dimension = getWorldId(new World(serverWorld.data));\n", "\t\t\t\tfinal String dimension = getWorldId(new World(serverWorld.data));\n\t\t\t\tif (!WORLD_ID_LIST.contains(dimension) && UNKNOWN_WORLD_IDS.add(dimension)) {\n\t\t\t\t\tLOGGER.warn(\"The dimension [{}] was created after the server started; restart the server to use railways there\", dimension);\n\t\t\t\t}\n");
+		content = replace(content, "\t\t\tWORLD_ID_LIST.clear();\n", "\t\t\tWORLD_ID_LIST.clear();\n\t\t\tUNKNOWN_WORLD_IDS.clear();\n");
+		content = replace(content, "\tprivate static final ObjectArrayList<String> WORLD_ID_LIST = new ObjectArrayList<>();\n", "\tprivate static final ObjectArrayList<String> WORLD_ID_LIST = new ObjectArrayList<>();\n\tprivate static final java.util.Set<String> UNKNOWN_WORLD_IDS = new java.util.HashSet<>();\n");
 		write(javaOutput.resolve("mod/Init.java"), content);
 	}
 

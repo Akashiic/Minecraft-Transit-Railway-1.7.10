@@ -57,9 +57,10 @@ public final class ServerPlayerEntity extends HolderBase<EntityPlayerMP> {
 	}
 
 	/**
-	 * There is no gravity attribute in this version. The server does not move players by itself; all that gravity could do is to kick players for floating, so that check is turned off instead.
+	 * Players without gravity may float in newer versions, so the check for that is turned off as well.
 	 */
 	public void setNoGravity(boolean noGravity) {
+		PlayerUtilities.setNoGravity(data, noGravity);
 		if (noGravity) {
 			PlayerUtilities.resetFloatingTime(data);
 		}

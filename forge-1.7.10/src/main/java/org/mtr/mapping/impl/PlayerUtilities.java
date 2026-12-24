@@ -26,6 +26,26 @@ public final class PlayerUtilities {
 		}
 	}
 
+	public static void setNoGravity(EntityPlayerMP player, boolean noGravity) {
+		if (((NoGravityAccessor) player).mtr$hasNoGravity() != noGravity) {
+			((NoGravityAccessor) player).mtr$setNoGravity(noGravity);
+			sendNoGravity(player, noGravity);
+		}
+	}
+
+	/**
+	 * The client creates a new player when the dimension changes, but the server does not.
+	 */
+	public static void resendNoGravity(EntityPlayerMP player) {
+		if (((NoGravityAccessor) player).mtr$hasNoGravity()) {
+			sendNoGravity(player, true);
+		}
+	}
+
+	private static void sendNoGravity(EntityPlayerMP player, boolean noGravity) {
+		Registry.sendInternalPacketToClient(new ServerPlayerEntity(player), new PacketNoGravity(noGravity));
+	}
+
 	public static void resetFloatingTime(EntityPlayerMP player) {
 		if (player.playerNetServerHandler != null) {
 			player.playerNetServerHandler.floatingTickCount = 0;

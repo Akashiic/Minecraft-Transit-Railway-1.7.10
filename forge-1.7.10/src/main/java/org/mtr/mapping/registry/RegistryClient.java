@@ -6,6 +6,7 @@ import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.network.FMLNetworkEvent;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.network.NetHandlerPlayClient;
 import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraftforge.client.MinecraftForgeClient;
 import net.minecraftforge.common.MinecraftForge;
@@ -123,8 +124,9 @@ public final class RegistryClient extends DummyClass {
 	}
 
 	public <T extends PacketHandler> void sendPacketToServer(T data) {
-		if (registry.channel != null) {
-			Registry.createPacket(data).send(byteBuf -> registry.channel.sendToServer(registry.wrapPacket(byteBuf)), MinecraftClient.getInstance()::execute);
+		final NetHandlerPlayClient netHandler = Minecraft.getMinecraft().getNetHandler();
+		if (registry.channel != null && netHandler != null) {
+			Registry.createPacket(data).send(byteBuf -> registry.channel.sendToServer(registry.wrapPacket(byteBuf, netHandler.getNetworkManager())), MinecraftClient.getInstance()::execute);
 		}
 	}
 

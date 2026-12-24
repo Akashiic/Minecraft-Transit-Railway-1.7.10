@@ -11,6 +11,7 @@ import cpw.mods.fml.common.event.FMLServerStoppedEvent;
 import cpw.mods.fml.common.event.FMLServerStoppingEvent;
 import net.minecraft.server.MinecraftServer;
 import org.mtr.mapping.impl.Recipes;
+import org.mtr.mapping.impl.WorldTicket;
 import org.mtr.mapping.registry.Registry;
 import org.mtr.mod.Init;
 
@@ -28,6 +29,7 @@ public final class MTR {
 	@Mod.EventHandler
 	public void preInit(FMLPreInitializationEvent event) {
 		Init.init();
+		WorldTicket.init(this);
 		proxy.preInit();
 	}
 

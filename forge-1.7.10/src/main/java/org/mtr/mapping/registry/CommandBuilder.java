@@ -12,7 +12,9 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.command.ICommandSender;
+import net.minecraft.command.server.CommandBlockLogic;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.network.rcon.RConConsoleSource;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IChatComponent;
@@ -88,6 +90,9 @@ public final class CommandBuilder<T extends ArgumentBuilder<ICommandSender, T>> 
 			return StringArgumentType.getString(context, argumentName);
 		}
 
+		/**
+		 * Operators are informed under the same conditions as for the commands of Minecraft.
+		 */
 		public void sendSuccess(String message, boolean broadcastToOps, Object... translatableArguments) {
 			final ICommandSender commandSender = context.getSource();
 			final TextData text = TextData.translatable(message, translatableArguments);
@@ -97,9 +102,12 @@ public final class CommandBuilder<T extends ArgumentBuilder<ICommandSender, T>> 
 				final net.minecraft.server.MinecraftServer minecraftServer = net.minecraft.server.MinecraftServer.getServer();
 				final IChatComponent broadcast = new ChatComponentTranslation("chat.type.admin", commandSender.getCommandSenderName(), text.toChatComponent());
 				broadcast.getChatStyle().setColor(EnumChatFormatting.GRAY).setItalic(true);
-				for (final Object player : minecraftServer.getConfigurationManager().playerEntityList) {
-					if (player != commandSender && player instanceof EntityPlayerMP playerMP && minecraftServer.getConfigurationManager().func_152596_g(playerMP.getGameProfile())) {
-						playerMP.addChatMessage(broadcast);
+				final boolean canBroadcast = commandSender instanceof CommandBlockLogic ? minecraftServer.worldServers[0].getGameRules().getGameRuleBooleanValue("commandBlockOutput") : !(commandSender instanceof RConConsoleSource) || minecraftServer.func_152363_m();
+				if (canBroadcast) {
+					for (final Object player : minecraftServer.getConfigurationManager().playerEntityList) {
+						if (player != commandSender && player instanceof EntityPlayerMP playerMP && minecraftServer.getConfigurationManager().func_152596_g(playerMP.getGameProfile())) {
+							playerMP.addChatMessage(broadcast);
+						}
 					}
 				}
 				if (commandSender != minecraftServer) {

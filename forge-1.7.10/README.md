@@ -56,5 +56,8 @@ Because of this, the 194 blocks of the mod use 625 of the 4096 block IDs of vani
 - Vanilla textures and items that do not exist in 1.7.10 are replaced by the closest ones. This also applies to the ingredients of recipes.
 - The text-to-speech option uses the speech program of the operating system because the game has no narrator.
 - The slope of an escalator is up to 1/16 of a block lower for collisions, because the step height of players is smaller.
+- A dimension that another mod creates while the server is running needs a server restart before railways can be used there. A warning is logged.
+- Drivers can only use the driver key in the main hand, because there is no off hand.
+- The client and the server need the same build of the mod, because the port compresses its own packets.
 
 Joining a server for the first time after it starts sometimes stays on the login screen. This is an issue of Minecraft 1.7.10 and Forge that also happens without this mod; cancel and join again.

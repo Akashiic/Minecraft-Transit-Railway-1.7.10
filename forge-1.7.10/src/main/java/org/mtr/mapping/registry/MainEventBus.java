@@ -12,6 +12,7 @@ import org.mtr.mapping.holder.ServerPlayerEntity;
 import org.mtr.mapping.holder.ServerWorld;
 import org.mtr.mapping.holder.WorldChunk;
 import org.mtr.mapping.impl.MainThreadQueue;
+import org.mtr.mapping.impl.PlayerUtilities;
 
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -67,6 +68,13 @@ public final class MainEventBus {
 	public void playerJoin(PlayerEvent.PlayerLoggedInEvent event) {
 		if (event.player instanceof EntityPlayerMP player) {
 			playerJoinRunnable.accept(new MinecraftServer(player.mcServer), new ServerPlayerEntity(player));
+		}
+	}
+
+	@SubscribeEvent
+	public void playerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+		if (event.player instanceof EntityPlayerMP player) {
+			PlayerUtilities.resendNoGravity(player);
 		}
 	}
 
