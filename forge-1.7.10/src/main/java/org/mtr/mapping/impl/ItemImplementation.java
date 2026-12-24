@@ -88,7 +88,7 @@ public final class ItemImplementation {
 		if (itemStack == null || itemStack.stackSize == 0 || placementData.player() == null || position.y() < 0 || position.y() >= world.getHeight() || !(block instanceof BlockExtension blockExtension)) {
 			return false;
 		}
-		if (!placementData.player().canPlayerEdit(position.x(), position.y(), position.z(), placementData.side().ordinal(), itemStack) || !placementData.canReplaceCurrentBlock()) {
+		if (!placementData.player().capabilities.allowEdit || !placementData.canReplaceCurrentBlock()) {
 			return false;
 		}
 

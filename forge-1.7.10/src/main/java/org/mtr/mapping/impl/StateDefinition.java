@@ -15,11 +15,13 @@ public final class StateDefinition {
 	private final int[] multipliers;
 	private final StateData[] states;
 	private final Block[] blocks;
+	private final boolean waterloggable;
 
 	public static final int STATES_PER_BLOCK = 16;
 
 	public StateDefinition(Block primaryBlock, List<StateProperty<?>> properties) {
-		// Water cannot share a position with a block in this version, so the property is accepted everywhere but never takes up any states
+		// Water cannot share a position with a block in this version, so the property is accepted everywhere but never takes up any states. See WaterRestorer.
+		waterloggable = properties.contains(StateProperties.WATERLOGGED);
 		this.properties = properties.stream().filter(property -> property != StateProperties.WATERLOGGED).distinct().toArray(StateProperty[]::new);
 		multipliers = new int[this.properties.length];
 		int stateCount = 1;
@@ -38,6 +40,10 @@ public final class StateDefinition {
 
 	public StateProperty<?>[] getProperties() {
 		return properties;
+	}
+
+	public boolean isWaterloggable() {
+		return waterloggable;
 	}
 
 	public int getStateCount() {

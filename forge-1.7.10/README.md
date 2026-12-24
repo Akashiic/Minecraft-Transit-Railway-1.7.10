@@ -47,7 +47,7 @@ A block in 1.7.10 only has 16 metadata values, so a block with more states is re
 
 ## Differences from Newer Versions
 
-- Blocks cannot be waterlogged.
+- Blocks cannot be waterlogged. A block that is placed into a water source gives the water back when it is removed, but water does not show inside it or flow out of it.
 - Vanilla textures and items that do not exist in 1.7.10 are replaced by the closest ones. This also applies to the ingredients of recipes.
 - The text-to-speech option uses the speech program of the operating system because the game has no narrator.
 - The slope of an escalator is up to 1/16 of a block lower for collisions, because the step height of players is smaller.

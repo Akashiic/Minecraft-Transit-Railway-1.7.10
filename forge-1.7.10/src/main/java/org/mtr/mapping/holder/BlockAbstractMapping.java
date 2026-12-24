@@ -1,5 +1,6 @@
 package org.mtr.mapping.holder;
 
+import net.minecraft.block.material.MapColor;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.creativetab.CreativeTabs;
@@ -14,6 +15,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import org.mtr.mapping.impl.BlockSettingsData;
+import org.mtr.mapping.impl.CameraTrace;
 import org.mtr.mapping.impl.IntPosition;
 import org.mtr.mapping.impl.LootTables;
 import org.mtr.mapping.impl.StateData;
@@ -22,6 +24,7 @@ import org.mtr.mapping.impl.StateProperty;
 import org.mtr.mapping.impl.StatefulBlock;
 import org.mtr.mapping.impl.TextData;
 import org.mtr.mapping.impl.VoxelShapeData;
+import org.mtr.mapping.impl.WaterRestorer;
 import org.mtr.mapping.impl.WorldUtilities;
 import org.mtr.mapping.mapper.BlockWithEntity;
 import org.mtr.mapping.render.BlockModels;
@@ -55,7 +58,7 @@ public abstract class BlockAbstractMapping extends net.minecraft.block.Block imp
 		super(blockSettings.data.material());
 		this.blockSettings = blockSettings.data;
 		setHardness(blockSettings.data.strength());
-		setStepSound(soundTypeMetal);
+		setStepSound(soundTypeStone);
 
 		final List<HolderBase<?>> properties = new ArrayList<>();
 		addBlockProperties(properties);
@@ -381,7 +384,17 @@ public abstract class BlockAbstractMapping extends net.minecraft.block.Block imp
 	@Nullable
 	@Override
 	public final MovingObjectPosition collisionRayTrace(net.minecraft.world.World world, int x, int y, int z, Vec3 start, Vec3 end) {
-		return getOutline(world, x, y, z).rayTrace(x, y, z, start, end);
+		// The third person camera has its own shape, so that it can pass through blocks like platform doors
+		final VoxelShapeData shape = CameraTrace.isActive() ? primaryBlock.getCameraCollisionShape2(getState(world, x, y, z), new BlockView(world), new BlockPos(x, y, z), ShapeContext.absent()).data : getOutline(world, x, y, z);
+		return shape.rayTrace(x, y, z, start, end);
+	}
+
+	/**
+	 * Newer versions don't show blocks without a configured colour on maps.
+	 */
+	@Override
+	public final MapColor getMapColor(int metadata) {
+		return MapColor.airColor;
 	}
 
 	@Override
@@ -459,6 +472,7 @@ public abstract class BlockAbstractMapping extends net.minecraft.block.Block imp
 		// The new block is already there; the block entity stays if only the state has changed
 		if (!isAssociatedBlock(world.getBlock(x, y, z))) {
 			super.breakBlock(world, x, y, z, block, metadata);
+			WaterRestorer.onBlockRemoved(world, x, y, z);
 		}
 	}
 
