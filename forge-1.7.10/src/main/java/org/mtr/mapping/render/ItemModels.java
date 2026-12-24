@@ -48,6 +48,15 @@ public final class ItemModels {
 		return item instanceof ItemImplementation.MappedItem mappedItem && mappedItem.getIdentifier() != null && JsonModel.get(getModelName(mappedItem.getIdentifier())).isFlat;
 	}
 
+	public static boolean isHandheld(Item item) {
+		return item instanceof ItemImplementation.MappedItem mappedItem && mappedItem.getIdentifier() != null && JsonModel.get(getModelName(mappedItem.getIdentifier())).isHandheld;
+	}
+
+	static boolean isHiddenInFirstPerson(ItemStack itemStack) {
+		final ItemModelVariant variant = getVariant(itemStack.getItem(), itemStack);
+		return variant != null && variant.isHiddenInFirstPerson;
+	}
+
 	public static void registerIcons(Item item, Identifier identifier, IIconRegister iconRegister) {
 		final TextureRegister textureRegister = new TextureRegister(iconRegister);
 		final String modelName = getModelName(identifier);
@@ -115,9 +124,9 @@ public final class ItemModels {
 	private static ItemModelVariant createVariant(String modelName, TextureRegister textureRegister) {
 		final JsonModel jsonModel = JsonModel.get(modelName);
 		if (jsonModel.isFlat) {
-			return new ItemModelVariant(jsonModel.getLayers().stream().map(textureRegister::register).toList(), null);
+			return new ItemModelVariant(jsonModel.getLayers().stream().map(textureRegister::register).toList(), null, jsonModel.isHiddenInFirstPerson);
 		} else {
-			return new ItemModelVariant(new ArrayList<>(), ModelBaker.bake(modelName, 0, 0, false, textureRegister));
+			return new ItemModelVariant(new ArrayList<>(), ModelBaker.bake(modelName, 0, 0, false, textureRegister), jsonModel.isHiddenInFirstPerson);
 		}
 	}
 
@@ -131,6 +140,6 @@ public final class ItemModels {
 	private record ItemModelOverride(Map<ResourceLocation, Float> predicates, ItemModelVariant variant) {
 	}
 
-	private record ItemModelVariant(List<IIcon> icons, @Nullable BakedModel bakedModel) {
+	private record ItemModelVariant(List<IIcon> icons, @Nullable BakedModel bakedModel, boolean isHiddenInFirstPerson) {
 	}
 }

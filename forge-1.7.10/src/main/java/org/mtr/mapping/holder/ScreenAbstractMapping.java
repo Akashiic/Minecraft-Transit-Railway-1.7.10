@@ -29,6 +29,12 @@ public abstract class ScreenAbstractMapping extends GuiScreen {
 	private static final int BACKGROUND_COLOR_TOP = 0xC0101010;
 	private static final int BACKGROUND_COLOR_BOTTOM = 0xD0101010;
 	private static final int BACKGROUND_STEPS = 32;
+	private static final Identifier BACKGROUND_TEXTURE = new Identifier("textures/gui/options_background.png");
+	private static final int BACKGROUND_TILE_SIZE = 32;
+	/**
+	 * Darkens the texture to a quarter of its brightness.
+	 */
+	private static final int BACKGROUND_SHADE = 0xBF000000;
 	private static final int SCROLL_UNIT = 120;
 
 	public ScreenAbstractMapping(Text title) {
@@ -86,16 +92,21 @@ public abstract class ScreenAbstractMapping extends GuiScreen {
 
 	public final void renderBackground(GraphicsHolder graphicsHolder) {
 		final GuiDrawing guiDrawing = new GuiDrawing(graphicsHolder);
-		guiDrawing.beginDrawingRectangle();
 		if (Minecraft.getMinecraft().theWorld == null) {
-			guiDrawing.drawRectangle(0, 0, width, height, BACKGROUND_COLOR_TOP | 0xFF000000);
+			guiDrawing.beginDrawingTexture(BACKGROUND_TEXTURE);
+			guiDrawing.drawTexture(0, 0, width, height, 0, 0, (float) width / BACKGROUND_TILE_SIZE, (float) height / BACKGROUND_TILE_SIZE);
+			guiDrawing.finishDrawingTexture();
+			guiDrawing.beginDrawingRectangle();
+			guiDrawing.drawRectangle(0, 0, width, height, BACKGROUND_SHADE);
+			guiDrawing.finishDrawingRectangle();
 		} else {
+			guiDrawing.beginDrawingRectangle();
 			for (int i = 0; i < BACKGROUND_STEPS; i++) {
 				final int alpha = (BACKGROUND_COLOR_TOP >>> 24) + ((BACKGROUND_COLOR_BOTTOM >>> 24) - (BACKGROUND_COLOR_TOP >>> 24)) * i / (BACKGROUND_STEPS - 1);
 				guiDrawing.drawRectangle(0, (double) height * i / BACKGROUND_STEPS, width, (double) height * (i + 1) / BACKGROUND_STEPS, alpha << 24 | BACKGROUND_COLOR_TOP & 0xFFFFFF);
 			}
+			guiDrawing.finishDrawingRectangle();
 		}
-		guiDrawing.finishDrawingRectangle();
 	}
 
 	public void mouseMoved2(double mouseX, double mouseY) {
@@ -140,7 +151,56 @@ public abstract class ScreenAbstractMapping extends GuiScreen {
 	}
 
 	private void setFocusedWidget(@Nullable Widget widget) {
+		if (focusedWidget != null && focusedWidget != widget) {
+			focusedWidget.setFocused2(false);
+		}
 		focusedWidget = widget;
+		if (widget != null) {
+			widget.setFocused2(true);
+		}
+	}
+
+	/**
+	 * Selects the closest widget in a direction.
+	 */
+	private void changeFocus(int directionX, int directionY) {
+		if (focusedWidget == null) {
+			changeFocus(directionX > 0 || directionY > 0);
+			return;
+		}
+
+		Widget closestWidget = null;
+		long closestDistance = Long.MAX_VALUE;
+		for (final Widget widget : widgets) {
+			if (widget != focusedWidget && widget.canTakeFocus()) {
+				final int gapX = getGap(focusedWidget.getX2(), focusedWidget.getWidth2(), widget.getX2(), widget.getWidth2());
+				final int gapY = getGap(focusedWidget.getY2(), focusedWidget.getHeight2(), widget.getY2(), widget.getHeight2());
+				final int gapForwards = directionX == 0 ? gapY * directionY : gapX * directionX;
+				final int gapSideways = directionX == 0 ? gapX : gapY;
+				// Widgets in the same row or column are always preferred
+				final long distance = (long) Math.abs(gapSideways) * Short.MAX_VALUE + gapForwards;
+				if (gapForwards > 0 && distance < closestDistance) {
+					closestDistance = distance;
+					closestWidget = widget;
+				}
+			}
+		}
+		if (closestWidget != null) {
+			setFocusedWidget(closestWidget);
+		}
+	}
+
+	/**
+	 * @return the signed distance between two ranges, which is at least 1 if they only touch each other, or 0 if they overlap
+	 */
+	private static int getGap(int start1, int length1, int start2, int length2) {
+		if (start2 >= start1 + length1) {
+			return start2 - start1 - length1 + 1;
+		} else if (start1 >= start2 + length2) {
+			return start2 + length2 - start1 - 1;
+		} else {
+			return 0;
+		}
 	}
 
 	private void changeFocus(boolean forward) {
@@ -149,8 +209,7 @@ public abstract class ScreenAbstractMapping extends GuiScreen {
 		for (int i = 1; i <= count; i++) {
 			final Widget widget = widgets.get(Math.floorMod(startIndex + (forward ? i : -i), count));
 			if (widget.canTakeFocus()) {
-				widgets.forEach(otherWidget -> otherWidget.setFocused2(otherWidget == widget));
-				focusedWidget = widget;
+				setFocusedWidget(widget);
 				return;
 			}
 		}
@@ -246,8 +305,15 @@ public abstract class ScreenAbstractMapping extends GuiScreen {
 			onClose2();
 		} else if (keyCode == Keyboard.KEY_TAB) {
 			changeFocus(!isShiftKeyDown());
-		} else if (focusedWidget != null) {
-			focusedWidget.keyPressed(character, keyCode);
+		} else if (focusedWidget == null || !focusedWidget.keyPressed(character, keyCode)) {
+			switch (keyCode) {
+				case Keyboard.KEY_UP -> changeFocus(0, -1);
+				case Keyboard.KEY_DOWN -> changeFocus(0, 1);
+				case Keyboard.KEY_LEFT -> changeFocus(-1, 0);
+				case Keyboard.KEY_RIGHT -> changeFocus(1, 0);
+				default -> {
+				}
+			}
 		}
 	}
 

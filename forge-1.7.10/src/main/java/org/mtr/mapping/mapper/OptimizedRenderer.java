@@ -2,6 +2,7 @@ package org.mtr.mapping.mapper;
 
 import org.joml.Matrix4f;
 import org.mtr.mapping.render.BatchManager;
+import org.mtr.mapping.render.ShaderMod;
 import org.mtr.mapping.tool.DummyClass;
 
 public final class OptimizedRenderer extends DummyClass {
@@ -27,8 +28,11 @@ public final class OptimizedRenderer extends DummyClass {
 		batchManager.drawAll(renderTranslucent);
 	}
 
+	/**
+	 * @return whether a shader pack is rendering the world from the direction of the sun, which happens in addition to the normal rendering
+	 */
 	public static boolean renderingShadows() {
-		return false;
+		return ShaderMod.isRenderingShadows();
 	}
 
 	/**

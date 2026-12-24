@@ -34,6 +34,11 @@ public final class VanillaTextures implements IResourcePack {
 	private static final int DEFAULT_SIZE = 16;
 	private static final int BOAT_WIDTH = 128;
 	private static final int BOAT_HEIGHT = 64;
+	/**
+	 * Position in the texture and size of every part of the boat model: hull, stern, bow, right side, left side, paddles and the ends of the paddles.
+	 */
+	private static final int[][] BOAT_PARTS = {{0, 0, 28, 16, 3}, {0, 19, 18, 6, 2}, {0, 27, 16, 6, 2}, {0, 35, 28, 6, 2}, {0, 43, 28, 6, 2}, {62, 0, 2, 2, 18}, {62, 20, 2, 2, 18}, {62, 0, 1, 6, 7}, {62, 20, 1, 6, 7}};
+	private static final int BOAT_EDGE_BRIGHTNESS = -22;
 	private static final Map<String, String> ITEMS = new HashMap<>();
 	private static final Map<String, Texture> BLOCKS = new HashMap<>();
 	private static final Map<String, Texture> BOATS = new HashMap<>();
@@ -213,7 +218,7 @@ public final class VanillaTextures implements IResourcePack {
 	}
 
 	/**
-	 * In this version, there is only one kind of boat and its texture has another layout. Boats are made of planks, so the texture is filled with them.
+	 * In this version, there is only one kind of boat and its texture has another layout. Boats are made of planks, so every part of the boat is filled with them and has a darker edge.
 	 */
 	private static void boat(String name, Texture planks) {
 		BOATS.put(name, () -> {
@@ -229,8 +234,35 @@ public final class VanillaTextures implements IResourcePack {
 					image.setRGB(x, y, planksImage.getRGB(x % size, y % size));
 				}
 			}
+			for (final int[] part : BOAT_PARTS) {
+				final int width = part[2];
+				final int height = part[3];
+				final int depth = part[4];
+				final int sideY = part[1] + depth;
+				drawEdge(image, scale, part[0] + depth, part[1], width, depth);
+				drawEdge(image, scale, part[0] + depth + width, part[1], width, depth);
+				drawEdge(image, scale, part[0], sideY, depth, height);
+				drawEdge(image, scale, part[0] + depth, sideY, width, height);
+				drawEdge(image, scale, part[0] + depth + width, sideY, depth, height);
+				drawEdge(image, scale, part[0] + depth * 2 + width, sideY, width, height);
+			}
 			return write(image);
 		});
+	}
+
+	/**
+	 * Faces that are too thin to have a middle stay the same.
+	 */
+	private static void drawEdge(BufferedImage image, int scale, int startX, int startY, int width, int height) {
+		if (width > 2 && height > 2) {
+			for (int x = startX * scale; x < (startX + width) * scale; x++) {
+				for (int y = startY * scale; y < (startY + height) * scale; y++) {
+					if (x < (startX + 1) * scale || y < (startY + 1) * scale || x >= (startX + width - 1) * scale || y >= (startY + height - 1) * scale) {
+						image.setRGB(x, y, adjust(image.getRGB(x, y), BOAT_EDGE_BRIGHTNESS));
+					}
+				}
+			}
+		}
 	}
 
 	private static int getBrightness(int color) {

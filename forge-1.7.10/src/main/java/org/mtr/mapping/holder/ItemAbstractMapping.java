@@ -76,6 +76,12 @@ public abstract class ItemAbstractMapping extends net.minecraft.item.Item implem
 
 	@SideOnly(Side.CLIENT)
 	@Override
+	public final boolean isFull3D() {
+		return ItemModels.isHandheld(this);
+	}
+
+	@SideOnly(Side.CLIENT)
+	@Override
 	public final void registerIcons(IIconRegister iconRegister) {
 		ItemModels.registerIcons(this, identifier, iconRegister);
 	}

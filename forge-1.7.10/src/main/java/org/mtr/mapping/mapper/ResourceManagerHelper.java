@@ -35,6 +35,8 @@ public final class ResourceManagerHelper extends DummyClass {
 	public static void readResource(Identifier identifier, Consumer<InputStream> consumer) {
 		try {
 			readResource(Minecraft.getMinecraft().getResourceManager().getResource(identifier.data), consumer);
+		} catch (FileNotFoundException ignored) {
+			// Same as newer versions, the consumer is not called
 		} catch (Exception e) {
 			logException(e);
 		}

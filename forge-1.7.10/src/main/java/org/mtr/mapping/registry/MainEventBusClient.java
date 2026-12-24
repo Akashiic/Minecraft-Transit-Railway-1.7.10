@@ -9,6 +9,7 @@ import net.minecraft.client.resources.IResourceManager;
 import net.minecraft.client.resources.IResourceManagerReloadListener;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.client.event.RenderPlayerEvent;
+import net.minecraftforge.client.event.sound.SoundSetupEvent;
 import net.minecraftforge.event.world.ChunkEvent;
 import org.mtr.mapping.holder.ClientWorld;
 import org.mtr.mapping.holder.MinecraftClient;
@@ -20,6 +21,7 @@ import org.mtr.mapping.render.FrameTimer;
 import org.mtr.mapping.render.SoundDistances;
 import org.mtr.mapping.render.TrueTypeFont;
 import org.mtr.mapping.tool.DummyClass;
+import paulscode.sound.SoundSystemConfig;
 
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -28,6 +30,12 @@ import java.util.function.Consumer;
  * Has to be registered to both the Forge and the FML event bus.
  */
 public final class MainEventBusClient implements IResourceManagerReloadListener {
+
+	/**
+	 * Vehicles play many sounds at the same time. The total is close to the number of sounds that newer versions can play, and most sound cards support at least 255.
+	 */
+	private static final int NORMAL_SOUND_CHANNELS = 224;
+	private static final int STREAMING_SOUND_CHANNELS = 16;
 
 	Runnable startClientTickRunnable = () -> {
 	};
@@ -76,6 +84,15 @@ public final class MainEventBusClient implements IResourceManagerReloadListener 
 		if (event.phase == TickEvent.Phase.START) {
 			FrameTimer.onFrame();
 		}
+	}
+
+	/**
+	 * Without enough channels, sounds stop each other. Other mods may have set a higher number already.
+	 */
+	@SubscribeEvent
+	public void soundSetup(SoundSetupEvent event) {
+		SoundSystemConfig.setNumberNormalChannels(Math.max(NORMAL_SOUND_CHANNELS, SoundSystemConfig.getNumberNormalChannels()));
+		SoundSystemConfig.setNumberStreamingChannels(Math.max(STREAMING_SOUND_CHANNELS, SoundSystemConfig.getNumberStreamingChannels()));
 	}
 
 	/**

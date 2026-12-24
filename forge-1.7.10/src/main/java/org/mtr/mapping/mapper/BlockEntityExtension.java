@@ -14,6 +14,7 @@ import org.mtr.mapping.holder.BlockEntityType;
 import org.mtr.mapping.holder.BlockPos;
 import org.mtr.mapping.holder.BlockState;
 import org.mtr.mapping.holder.CompoundTag;
+import org.mtr.mapping.render.BlockEntityRendererDispatcher;
 
 import javax.annotation.Nullable;
 
@@ -25,7 +26,6 @@ public abstract class BlockEntityExtension extends BlockEntityAbstractMapping {
 	 * Most renderers draw way beyond the block.
 	 */
 	private static final int RENDER_BOX_EXPANSION = 16;
-	private static final double DEFAULT_RENDER_DISTANCE = 64;
 	private static final ClassValue<Boolean> HAS_TICK = new ClassValue<>() {
 		@Override
 		protected Boolean computeValue(Class<?> type) {
@@ -106,19 +106,20 @@ public abstract class BlockEntityExtension extends BlockEntityAbstractMapping {
 		}
 	}
 
-	public double getRenderDistance2() {
-		return DEFAULT_RENDER_DISTANCE;
-	}
-
+	/**
+	 * The renderer decides how far away the block entity is visible.
+	 *
+	 * @see org.mtr.mapping.mapper.BlockEntityRenderer#isInRenderDistance
+	 */
 	@SideOnly(Side.CLIENT)
 	@Override
 	public final double getMaxRenderDistanceSquared() {
-		return getRenderDistance2() * getRenderDistance2();
+		return Double.POSITIVE_INFINITY;
 	}
 
 	@SideOnly(Side.CLIENT)
 	@Override
 	public final AxisAlignedBB getRenderBoundingBox() {
-		return AxisAlignedBB.getBoundingBox(xCoord, yCoord, zCoord, xCoord + 1, yCoord + 1, zCoord + 1).expand(RENDER_BOX_EXPANSION, RENDER_BOX_EXPANSION, RENDER_BOX_EXPANSION);
+		return BlockEntityRendererDispatcher.rendersOutsideBoundingBox(this) ? INFINITE_EXTENT_AABB : AxisAlignedBB.getBoundingBox(xCoord, yCoord, zCoord, xCoord + 1, yCoord + 1, zCoord + 1).expand(RENDER_BOX_EXPANSION, RENDER_BOX_EXPANSION, RENDER_BOX_EXPANSION);
 	}
 }

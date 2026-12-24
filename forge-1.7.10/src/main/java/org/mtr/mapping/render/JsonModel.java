@@ -27,6 +27,14 @@ public final class JsonModel {
 	 * Whether this is made of the flat layers {@code layer0}, {@code layer1} etc. instead of {@link #elements}.
 	 */
 	public boolean isFlat;
+	/**
+	 * Whether the item is held like a tool.
+	 */
+	public boolean isHandheld;
+	/**
+	 * Whether the item is scaled to nothing in the hand of the player in first person.
+	 */
+	public boolean isHiddenInFirstPerson;
 	public boolean ambientOcclusion = true;
 	public JsonArray elements = new JsonArray();
 	public final Map<String, String> textures = new LinkedHashMap<>();
@@ -35,8 +43,10 @@ public final class JsonModel {
 	private static final Map<ResourceLocation, JsonModel> MODELS = new HashMap<>();
 	private static final String LAYER = "layer";
 	private static final String PARTICLE = "particle";
+	private static final String FIRST_PERSON = "firstperson_righthand";
 	private static final int MAX_REFERENCES = 16;
 	private static final String FLAT_PARENT = "builtin/generated";
+	private static final String HANDHELD_PARENT = "item/handheld";
 
 	private JsonModel() {
 	}
@@ -72,6 +82,9 @@ public final class JsonModel {
 					DummyClass.logException(e);
 				}
 			}
+			if (identifier.getResourcePath().equals(HANDHELD_PARENT)) {
+				jsonModel.isHandheld = true;
+			}
 		}
 		return jsonModel;
 	}
@@ -80,6 +93,8 @@ public final class JsonModel {
 		if (jsonObject.has("parent")) {
 			final JsonModel parent = get(jsonObject.get("parent").getAsString());
 			isFlat = parent.isFlat;
+			isHandheld = parent.isHandheld;
+			isHiddenInFirstPerson = parent.isHiddenInFirstPerson;
 			ambientOcclusion = parent.ambientOcclusion;
 			elements = parent.elements;
 			textures.putAll(parent.textures);
@@ -93,6 +108,13 @@ public final class JsonModel {
 		}
 		if (jsonObject.has("textures")) {
 			jsonObject.getAsJsonObject("textures").entrySet().forEach(entry -> textures.put(entry.getKey(), entry.getValue().getAsString()));
+		}
+		if (jsonObject.has("display")) {
+			final JsonObject displayObject = jsonObject.getAsJsonObject("display");
+			if (displayObject.has(FIRST_PERSON)) {
+				final JsonArray scaleArray = displayObject.getAsJsonObject(FIRST_PERSON).getAsJsonArray("scale");
+				isHiddenInFirstPerson = scaleArray != null && scaleArray.get(0).getAsFloat() == 0 && scaleArray.get(1).getAsFloat() == 0 && scaleArray.get(2).getAsFloat() == 0;
+			}
 		}
 		if (jsonObject.has("overrides")) {
 			for (final JsonElement element : jsonObject.getAsJsonArray("overrides")) {

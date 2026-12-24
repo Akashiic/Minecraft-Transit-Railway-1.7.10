@@ -33,5 +33,6 @@
 	"block.minecraft.snow_block": "Snow Block",
 	"block.minecraft.stone": "Stone",
 	"block.minecraft.stone_bricks": "Stone Bricks",
-	"block.minecraft.stone_slab": "Stone Slab"
+	"block.minecraft.stone_slab": "Stone Slab",
+	"gui.mtr.text_to_speech_unavailable": "Announcements cannot be spoken because no speech program was found on this computer. On Linux, install speech-dispatcher or espeak-ng."
 }

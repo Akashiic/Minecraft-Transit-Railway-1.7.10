@@ -11,6 +11,8 @@ import java.util.ArrayList;
 import java.util.IllegalFormatException;
 import java.util.List;
 import java.util.function.BiConsumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * A text component with the features of newer versions. It is converted to a vanilla component when it leaves the mod.
@@ -22,6 +24,8 @@ public final class TextData {
 	private final boolean isTranslatable;
 	private final Object[] arguments;
 	private final List<TextData> siblings = new ArrayList<>();
+
+	private static final Pattern ARGUMENT_PATTERN = Pattern.compile("%(?:(\\d+)\\$)?([A-Za-z%]|$)");
 
 	private TextData(String content, boolean isTranslatable, Object... arguments) {
 		this.content = content;
@@ -121,8 +125,7 @@ public final class TextData {
 	}
 
 	public static String translate(String key, Object... arguments) {
-		// Line breaks are escaped because language files have one entry per line in this version
-		final String translation = StatCollector.translateToLocal(key).replace("\\n", "\n");
+		final String translation = getTranslation(key);
 		try {
 			return String.format(translation, arguments);
 		} catch (IllegalFormatException e) {
@@ -132,21 +135,61 @@ public final class TextData {
 
 	private void visit(TextStyle parentStyle, BiConsumer<String, TextStyle> consumer) {
 		final TextStyle combinedStyle = style.withParent(parentStyle);
-		final String text;
 		if (isTranslatable) {
-			final Object[] newArguments = new Object[arguments.length];
-			for (int i = 0; i < arguments.length; i++) {
-				newArguments[i] = arguments[i] instanceof TextData textData ? textData.getString() : arguments[i];
-			}
-			text = translate(content, newArguments);
-		} else {
-			text = content;
-		}
-
-		if (!text.isEmpty()) {
-			consumer.accept(text, combinedStyle);
+			visitTranslation(combinedStyle, consumer);
+		} else if (!content.isEmpty()) {
+			consumer.accept(content, combinedStyle);
 		}
 		siblings.forEach(sibling -> sibling.visit(combinedStyle, consumer));
+	}
+
+	/**
+	 * Arguments keep their own style.
+	 */
+	private void visitTranslation(TextStyle combinedStyle, BiConsumer<String, TextStyle> consumer) {
+		final String translation = getTranslation(content);
+		final Matcher matcher = ARGUMENT_PATTERN.matcher(translation);
+		final List<Runnable> parts = new ArrayList<>();
+		final StringBuilder stringBuilder = new StringBuilder();
+		int position = 0;
+		int nextArgument = 0;
+
+		while (matcher.find()) {
+			stringBuilder.append(translation, position, matcher.start());
+			position = matcher.end();
+			if (matcher.group().equals("%%")) {
+				stringBuilder.append('%');
+			} else {
+				final int argumentIndex = matcher.group(1) == null ? nextArgument++ : Integer.parseInt(matcher.group(1)) - 1;
+				if (!"s".equals(matcher.group(2)) || argumentIndex < 0 || argumentIndex >= arguments.length) {
+					// Same as newer versions, show the translation as it is if it is invalid
+					consumer.accept(translation, combinedStyle);
+					return;
+				} else if (arguments[argumentIndex] instanceof TextData textData) {
+					final String text = stringBuilder.toString();
+					stringBuilder.setLength(0);
+					parts.add(() -> {
+						if (!text.isEmpty()) {
+							consumer.accept(text, combinedStyle);
+						}
+						textData.visit(combinedStyle, consumer);
+					});
+				} else {
+					stringBuilder.append(arguments[argumentIndex]);
+				}
+			}
+		}
+
+		parts.forEach(Runnable::run);
+		stringBuilder.append(translation, position, translation.length());
+		if (!stringBuilder.isEmpty()) {
+			consumer.accept(stringBuilder.toString(), combinedStyle);
+		}
+	}
+
+	private static String getTranslation(String key) {
+		// Line breaks are escaped because language files have one entry per line in this version
+		return StatCollector.translateToLocal(key).replace("\\n", "\n");
 	}
 
 	/**
