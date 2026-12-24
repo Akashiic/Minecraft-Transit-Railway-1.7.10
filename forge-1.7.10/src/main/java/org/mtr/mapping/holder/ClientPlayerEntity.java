@@ -10,6 +10,8 @@ import java.util.UUID;
 
 public final class ClientPlayerEntity extends HolderBase<EntityClientPlayerMP> {
 
+	private static final double MAX_COORDINATE = 3E7;
+
 	public ClientPlayerEntity(EntityClientPlayerMP data) {
 		super(data);
 	}
@@ -104,9 +106,15 @@ public final class ClientPlayerEntity extends HolderBase<EntityClientPlayerMP> {
 	}
 
 	/**
+	 * This also replaces the previous position, otherwise the camera would move between both positions during every tick.
+	 *
 	 * @param y the position of the feet
 	 */
 	public void updatePosition(double x, double y, double z) {
-		data.setPosition(x, y + data.yOffset - data.ySize, z);
+		data.setPosition(MathHelper.clamp(x, -MAX_COORDINATE, MAX_COORDINATE), y + data.yOffset - data.ySize, MathHelper.clamp(z, -MAX_COORDINATE, MAX_COORDINATE));
+		// The camera uses the first ones, entities and block entities are rendered with the second ones
+		data.prevPosX = data.lastTickPosX = data.posX;
+		data.prevPosY = data.lastTickPosY = data.posY;
+		data.prevPosZ = data.lastTickPosZ = data.posZ;
 	}
 }

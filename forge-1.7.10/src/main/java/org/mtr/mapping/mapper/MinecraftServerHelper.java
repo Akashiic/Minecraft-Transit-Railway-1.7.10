@@ -21,6 +21,12 @@ public final class MinecraftServerHelper extends DummyClass {
 		}
 	}
 
+	public static void iterateLoadedWorldIds(Consumer<Identifier> consumer) {
+		for (final WorldServer world : DimensionManager.getWorlds()) {
+			consumer.accept(getWorldId(world.provider.dimensionId));
+		}
+	}
+
 	/**
 	 * Dimensions that are registered, but not loaded at the moment.
 	 */

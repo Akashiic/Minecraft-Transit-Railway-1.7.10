@@ -2,7 +2,8 @@ package org.mtr.mapping.impl;
 
 import org.mtr.mapping.tool.DummyClass;
 
-import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Lets other threads run code on the server thread. The client already has {@link net.minecraft.client.Minecraft#func_152344_a}.
@@ -10,7 +11,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 public final class MainThreadQueue {
 
 	private static volatile Thread serverThread;
-	private static final ConcurrentLinkedQueue<Runnable> TASKS = new ConcurrentLinkedQueue<>();
+	private static final LinkedBlockingQueue<Runnable> TASKS = new LinkedBlockingQueue<>();
 
 	private MainThreadQueue() {
 	}
@@ -37,11 +38,30 @@ public final class MainThreadQueue {
 			if (runnable == null) {
 				return;
 			}
-			try {
-				runnable.run();
-			} catch (Exception e) {
-				DummyClass.logException(e);
+			run(runnable);
+		}
+	}
+
+	/**
+	 * Replaces the time that the server thread sleeps between two ticks.
+	 */
+	public static void waitAndRunServerTasks(long millis) throws InterruptedException {
+		final long endNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(millis);
+		long remainingNanos = endNanos - System.nanoTime();
+		while (remainingNanos > 0) {
+			final Runnable runnable = TASKS.poll(remainingNanos, TimeUnit.NANOSECONDS);
+			if (runnable != null) {
+				run(runnable);
 			}
+			remainingNanos = endNanos - System.nanoTime();
+		}
+	}
+
+	private static void run(Runnable runnable) {
+		try {
+			runnable.run();
+		} catch (Exception e) {
+			DummyClass.logException(e);
 		}
 	}
 

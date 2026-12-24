@@ -24,15 +24,18 @@ public final class ServerWorld extends HolderBase<WorldServer> {
 
 	@Nullable
 	public BlockEntity getBlockEntity(BlockPos pos) {
+		loadChunk(pos);
 		final TileEntity tileEntity = data.getTileEntity(pos.getX(), pos.getY(), pos.getZ());
 		return tileEntity == null ? null : new BlockEntity(tileEntity);
 	}
 
 	public BlockState getBlockState(BlockPos pos) {
+		loadChunk(pos);
 		return new BlockState(WorldUtilities.getState(data, pos.data));
 	}
 
 	public boolean setBlockState(BlockPos pos, BlockState state) {
+		loadChunk(pos);
 		return WorldUtilities.setState(data, pos.data, state.data, 3);
 	}
 
@@ -58,5 +61,16 @@ public final class ServerWorld extends HolderBase<WorldServer> {
 	@Override
 	public int hashCode() {
 		return data.provider.dimensionId;
+	}
+
+	/**
+	 * Hodgepodge makes the server world look empty in places that have not been generated yet, instead of generating them like usual. Rail actions would then build nothing there.
+	 */
+	private void loadChunk(BlockPos pos) {
+		final int chunkX = pos.getX() >> 4;
+		final int chunkZ = pos.getZ() >> 4;
+		if (!data.theChunkProviderServer.chunkExists(chunkX, chunkZ)) {
+			data.theChunkProviderServer.loadChunk(chunkX, chunkZ);
+		}
 	}
 }
