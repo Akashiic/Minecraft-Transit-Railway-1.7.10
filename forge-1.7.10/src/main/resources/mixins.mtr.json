@@ -1,0 +1,21 @@
+{
+	"required": true,
+	"minVersion": "0.8.5-GTNH",
+	"package": "org.mtr.mapping.mixin",
+	"refmap": "mixins.mtr.refmap.json",
+	"target": "@env(DEFAULT)",
+	"compatibilityLevel": "JAVA_8",
+	"mixins": [
+		"EntityLivingBaseMixin",
+		"EntityPlayerMPMixin",
+		"MinecraftServerMixin",
+		"NetHandlerPlayServerMixin",
+		"TileEntityMixin"
+	],
+	"client": [
+		"EntityRendererMixin",
+		"LoginSuccessAccessor",
+		"NetHandlerLoginClientMixin",
+		"SoundManagerMixin"
+	]
+}

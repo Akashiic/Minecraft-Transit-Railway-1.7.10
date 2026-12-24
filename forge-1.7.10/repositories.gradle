@@ -1,0 +1,19 @@
+repositories {
+	flatDir { dirs("../libs") }
+
+	// Forge has the jars of these old Scala modules but not their POM files, and the only other host is often unavailable
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = "Forge Scala modules"
+				url = uri("https://maven.minecraftforge.net")
+				metadataSources { artifact() }
+			}
+		}
+		filter {
+			includeModule("org.scala-lang", "scala-parser-combinators_2.11")
+			includeModule("org.scala-lang", "scala-swing_2.11")
+			includeModule("org.scala-lang", "scala-xml_2.11")
+		}
+	}
+}

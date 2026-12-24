@@ -1,0 +1,16 @@
+[
+	{
+		"modid": "${modId}",
+		"name": "${modName}",
+		"description": "Minecraft Transit Railway is a mod based on Hong Kong's MTR system. This is the port of version 4 to Minecraft 1.7.10.",
+		"version": "${modVersion}",
+		"mcversion": "${minecraftVersion}",
+		"url": "https://www.minecrafttransitrailway.com",
+		"updateUrl": "",
+		"authorList": ["Jonathan Ho"],
+		"credits": "Minecraft Mappings and Transport Simulation Core by Jonathan Ho",
+		"logoFile": "",
+		"screenshots": [],
+		"dependencies": []
+	}
+]
