@@ -28,6 +28,13 @@ public final class MainThreadQueue {
 	}
 
 	/**
+	 * Runs at the start of the next server tick.
+	 */
+	public static void executeNextTick(Runnable runnable) {
+		TASKS.add(runnable);
+	}
+
+	/**
 	 * Called from the server thread.
 	 */
 	public static void runServerTasks() {
