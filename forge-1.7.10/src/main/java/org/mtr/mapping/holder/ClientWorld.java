@@ -1,5 +1,6 @@
 package org.mtr.mapping.holder;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.tileentity.TileEntity;
@@ -36,7 +37,9 @@ public final class ClientWorld extends HolderBase<WorldClient> {
 	}
 
 	public void playSoundAtBlockCenter(BlockPos pos, SoundEvent sound, SoundCategory category, float volume, float pitch, boolean useDistance) {
-		data.playSound(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, sound.data.toString(), volume, pitch, useDistance);
+		if (SoundManager.canPlay(Minecraft.getMinecraft().getSoundHandler(), sound.data)) {
+			data.playSound(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, sound.data.toString(), volume, pitch, useDistance);
+		}
 	}
 
 	@Override

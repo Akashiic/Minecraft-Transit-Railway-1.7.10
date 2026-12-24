@@ -17,17 +17,25 @@ import java.util.Map;
  */
 public final class BlockEntityRendererDispatcher extends TileEntitySpecialRenderer {
 
-	private final Map<ResourceLocation, BlockEntityRenderer<BlockEntityExtension>> renderers = new HashMap<>();
+	private static final Map<ResourceLocation, BlockEntityRenderer<BlockEntityExtension>> RENDERERS = new HashMap<>();
 
 	@SuppressWarnings("unchecked")
 	public void register(ResourceLocation blockEntityType, BlockEntityRenderer<? extends BlockEntityExtension> renderer) {
-		renderers.put(blockEntityType, (BlockEntityRenderer<BlockEntityExtension>) renderer);
+		RENDERERS.put(blockEntityType, (BlockEntityRenderer<BlockEntityExtension>) renderer);
+	}
+
+	/**
+	 * @return whether the block entity has to be rendered even if the block is not on the screen
+	 */
+	public static boolean rendersOutsideBoundingBox(BlockEntityExtension blockEntityExtension) {
+		final BlockEntityRenderer<BlockEntityExtension> renderer = RENDERERS.get(blockEntityExtension.getType().data);
+		return renderer != null && renderer.rendersOutsideBoundingBox2(blockEntityExtension);
 	}
 
 	@Override
 	public void renderTileEntityAt(TileEntity tileEntity, double x, double y, double z, float tickDelta) {
 		if (tileEntity instanceof BlockEntityExtension blockEntityExtension && tileEntity.getWorldObj() != null) {
-			final BlockEntityRenderer<BlockEntityExtension> renderer = renderers.get(blockEntityExtension.getType().data);
+			final BlockEntityRenderer<BlockEntityExtension> renderer = RENDERERS.get(blockEntityExtension.getType().data);
 			if (renderer != null && renderer.isInRenderDistance(blockEntityExtension, new Vector3d(TileEntityRendererDispatcher.staticPlayerX, TileEntityRendererDispatcher.staticPlayerY, TileEntityRendererDispatcher.staticPlayerZ))) {
 				final int light = tileEntity.getWorldObj().getLightBrightnessForSkyBlocks(tileEntity.xCoord, tileEntity.yCoord, tileEntity.zCoord, 0);
 				GraphicsHolder.createForWorld(x, y, z, graphicsHolder -> renderer.render(blockEntityExtension, tickDelta, graphicsHolder, light, 0));

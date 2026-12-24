@@ -1,11 +1,16 @@
 package org.mtr.mapping.render;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.texture.TextureMap;
 import org.joml.Vector3f;
+import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.Display;
 import org.lwjgl.opengl.GL11;
+
+import java.nio.FloatBuffer;
 
 /**
  * Sets up OpenGL for rendering in the world and restores the previous state afterwards.
@@ -20,6 +25,8 @@ public final class DrawState {
 
 	private static final Vector3f LIGHT_0 = new Vector3f(0.2F, 1, -0.7F).normalize();
 	private static final Vector3f LIGHT_1 = new Vector3f(-0.2F, 1, 0.7F).normalize();
+	private static final Vector3f NETHER_LIGHT_1 = new Vector3f(-0.2F, -1, 0.7F).normalize();
+	private static final FloatBuffer NETHER_LIGHT_BUFFER = BufferUtils.createFloatBuffer(4);
 	private static final float AMBIENT_LIGHT = 0.4F;
 	private static final float DIFFUSE_LIGHT = 0.6F;
 
@@ -44,8 +51,8 @@ public final class DrawState {
 
 		if (type == RenderLayerData.Type.LINES) {
 			GL11.glDisable(GL11.GL_TEXTURE_2D);
-			GL11.glLineWidth(Math.max(MIN_LINE_WIDTH, (float) Display.getWidth() / LINE_WIDTH_REFERENCE * MIN_LINE_WIDTH));
-			GL11.glEnable(GL11.GL_POLYGON_OFFSET_LINE);
+			GL11.glDisable(GL11.GL_CULL_FACE);
+			GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
 			GL11.glPolygonOffset(LINE_OFFSET, LINE_OFFSET);
 		} else {
 			GL11.glEnable(GL11.GL_TEXTURE_2D);
@@ -56,6 +63,13 @@ public final class DrawState {
 		GL11.glEnable(GL11.GL_ALPHA_TEST);
 		GL11.glAlphaFunc(GL11.GL_GREATER, type == RenderLayerData.Type.BEACON_BEAM && renderLayer.translucent() ? 0 : ALPHA_THRESHOLD);
 		GL11.glDepthMask(type != RenderLayerData.Type.BEACON_BEAM || !renderLayer.translucent());
+	}
+
+	/**
+	 * @return the width in pixels
+	 */
+	static float getLineWidth() {
+		return Math.max(MIN_LINE_WIDTH, (float) Display.getWidth() / LINE_WIDTH_REFERENCE * MIN_LINE_WIDTH);
 	}
 
 	public static void setBlend(boolean enabled) {
@@ -78,9 +92,26 @@ public final class DrawState {
 	}
 
 	/**
+	 * Uses the lights of Minecraft. The directions are transformed by the current matrix. In newer versions, models in the Nether are also lit from below.
+	 */
+	public static void enableModelLighting() {
+		RenderHelper.enableStandardItemLighting();
+		if (isNether()) {
+			NETHER_LIGHT_BUFFER.clear();
+			NETHER_LIGHT_BUFFER.put(NETHER_LIGHT_1.x).put(NETHER_LIGHT_1.y).put(NETHER_LIGHT_1.z).put(0).flip();
+			GL11.glLight(GL11.GL_LIGHT1, GL11.GL_POSITION, NETHER_LIGHT_BUFFER);
+		}
+	}
+
+	private static boolean isNether() {
+		final WorldClient worldClient = Minecraft.getMinecraft().theWorld;
+		return worldClient != null && worldClient.provider.isHellWorld;
+	}
+
+	/**
 	 * Same formula as the vertex shaders of newer versions.
 	 */
 	public static float getDiffuseLight(Vector3f normal) {
-		return Math.min(1, (Math.max(0, LIGHT_0.dot(normal)) + Math.max(0, LIGHT_1.dot(normal))) * DIFFUSE_LIGHT + AMBIENT_LIGHT);
+		return Math.min(1, (Math.max(0, LIGHT_0.dot(normal)) + Math.max(0, (isNether() ? NETHER_LIGHT_1 : LIGHT_1).dot(normal))) * DIFFUSE_LIGHT + AMBIENT_LIGHT);
 	}
 }

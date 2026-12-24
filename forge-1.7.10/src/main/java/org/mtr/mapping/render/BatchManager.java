@@ -1,7 +1,6 @@
 package org.mtr.mapping.render;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.RenderHelper;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
@@ -79,7 +78,7 @@ public final class BatchManager {
 				GL11.glDisable(GL11.GL_LIGHTING);
 			} else {
 				// The directions of the lights are transformed by the current matrix, which is only the rotation of the camera at this point
-				RenderHelper.enableStandardItemLighting();
+				DrawState.enableModelLighting();
 			}
 			DrawState.setLightmap(!materialProperties.isGlowing());
 

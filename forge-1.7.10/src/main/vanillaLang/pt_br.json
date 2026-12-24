@@ -33,5 +33,6 @@
 	"block.minecraft.snow_block": "Bloco de Neve",
 	"block.minecraft.stone": "Pedra",
 	"block.minecraft.stone_bricks": "Tijolos de Pedra",
-	"block.minecraft.stone_slab": "Laje de Pedra"
+	"block.minecraft.stone_slab": "Laje de Pedra",
+	"gui.mtr.text_to_speech_unavailable": "Os anúncios não podem ser falados porque nenhum programa de voz foi encontrado neste computador. No Linux, instale o speech-dispatcher ou o espeak-ng."
 }

@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.function.IntUnaryOperator;
 
 /**
- * Renders items that have a model with cuboids.
+ * Renders items that have a model with cuboids and hides items that are not visible in first person.
  */
 public final class ItemModelRenderer implements IItemRenderer {
 
@@ -28,7 +28,7 @@ public final class ItemModelRenderer implements IItemRenderer {
 
 	@Override
 	public boolean handleRenderType(ItemStack itemStack, ItemRenderType type) {
-		return type != ItemRenderType.FIRST_PERSON_MAP && ItemModels.getBakedModel(itemStack) != null;
+		return type != ItemRenderType.FIRST_PERSON_MAP && (ItemModels.getBakedModel(itemStack) != null || isHidden(type, itemStack));
 	}
 
 	/**
@@ -42,7 +42,7 @@ public final class ItemModelRenderer implements IItemRenderer {
 	@Override
 	public void renderItem(ItemRenderType type, ItemStack itemStack, Object... data) {
 		final BakedModel bakedModel = ItemModels.getBakedModel(itemStack);
-		if (bakedModel == null) {
+		if (bakedModel == null || isHidden(type, itemStack)) {
 			return;
 		}
 
@@ -68,6 +68,10 @@ public final class ItemModelRenderer implements IItemRenderer {
 		draw(Collections.singletonList(bakedModel), tintIndex -> ItemModels.getColor(itemStack.getItem(), itemStack, tintIndex), type == ItemRenderType.INVENTORY || type == ItemRenderType.ENTITY ? -0.5F : 0);
 		GL11.glPopMatrix();
 		GL11.glPopAttrib();
+	}
+
+	private static boolean isHidden(ItemRenderType type, ItemStack itemStack) {
+		return type == ItemRenderType.EQUIPPED_FIRST_PERSON && ItemModels.isHiddenInFirstPerson(itemStack);
 	}
 
 	/**

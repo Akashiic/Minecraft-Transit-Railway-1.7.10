@@ -5,6 +5,8 @@ import org.mtr.mapping.tool.DummyClass;
 
 public abstract class BlockEntityRenderer<T extends BlockEntityExtension> extends DummyClass {
 
+	private static final int DEFAULT_RENDER_DISTANCE = 64;
+
 	public BlockEntityRenderer(Argument argument) {
 	}
 
@@ -14,12 +16,18 @@ public abstract class BlockEntityRenderer<T extends BlockEntityExtension> extend
 		return false;
 	}
 
+	/**
+	 * @return the distance in blocks
+	 */
 	public int getRenderDistance2() {
-		return 0;
+		return DEFAULT_RENDER_DISTANCE;
 	}
 
+	/**
+	 * @param position the position of the camera
+	 */
 	public boolean isInRenderDistance(T blockEntity, Vector3d position) {
-		return true;
+		return blockEntity.getDistanceFrom(position.getXMapped(), position.getYMapped(), position.getZMapped()) < getRenderDistance2() * getRenderDistance2();
 	}
 
 	public static final class Argument {

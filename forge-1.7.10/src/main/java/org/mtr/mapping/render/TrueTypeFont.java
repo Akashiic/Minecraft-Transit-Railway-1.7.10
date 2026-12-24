@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.texture.TextureUtil;
 import net.minecraft.util.ResourceLocation;
+import org.apache.commons.io.IOUtils;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
@@ -15,6 +16,7 @@ import org.mtr.mapping.impl.TextStyle;
 import org.mtr.mapping.tool.DummyClass;
 
 import javax.annotation.Nullable;
+import javax.imageio.ImageIO;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
@@ -33,7 +35,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Loads fonts that are defined the same way as in newer versions, for example {@code assets/mtr/font/mtr.json}. Only TrueType fonts are supported.
+ * Loads fonts that are defined the same way as in newer versions, for example {@code assets/mtr/font/mtr.json}. TrueType fonts, images, spaces and the Unicode font of Minecraft are supported.
  */
 public final class TrueTypeFont {
 
@@ -52,7 +54,12 @@ public final class TrueTypeFont {
 	private static final int LINE_HEIGHT = 9;
 	private static final float SHADOW_BRIGHTNESS = 0.25F;
 	private static final float ITALIC_SLANT = 0.25F;
-	private static final int SPACE_WIDTH = 4;
+	private static final int MISSING_GLYPH_WIDTH = 5;
+	private static final int MISSING_GLYPH_HEIGHT = 8;
+	/**
+	 * The distance between the top and the baseline of characters in images.
+	 */
+	private static final int BITMAP_ASCENT = 7;
 
 	private TrueTypeFont(ResourceLocation identifier) {
 		load(identifier, 0);
@@ -89,10 +96,18 @@ public final class TrueTypeFont {
 			try {
 				final JsonObject providerObject = providerElement.getAsJsonObject();
 				final String type = providerObject.get("type").getAsString();
-				if (type.equals("ttf")) {
-					providers.add(new Provider(providerObject));
-				} else if (type.equals("reference") && depth < MAX_REFERENCE_DEPTH) {
-					load(new ResourceLocation(providerObject.get("id").getAsString()), depth + 1);
+				switch (type) {
+					case "ttf" -> providers.add(new VectorProvider(providerObject));
+					case "bitmap" -> providers.add(new BitmapProvider(providerObject));
+					case "space" -> providers.add(new SpaceProvider(providerObject));
+					case "legacy_unicode", "unihex" -> providers.add(new UnicodeProvider());
+					case "reference" -> {
+						if (depth < MAX_REFERENCE_DEPTH) {
+							load(new ResourceLocation(providerObject.get("id").getAsString()), depth + 1);
+						}
+					}
+					default -> {
+					}
 				}
 			} catch (Exception e) {
 				DummyClass.logException(e);
@@ -165,12 +180,29 @@ public final class TrueTypeFont {
 	private Glyph getGlyph(int codePoint) {
 		return glyphs.computeIfAbsent(codePoint, key -> {
 			for (final Provider provider : providers) {
-				if (provider.font.canDisplay(codePoint)) {
-					return provider.createGlyph(codePoint);
+				final Glyph glyph = provider.createGlyph(codePoint);
+				if (glyph != null) {
+					return glyph;
 				}
 			}
-			return new Glyph(null, SPACE_WIDTH, 0, 0, 0, 0, 0, 0, 0, 0);
+			return createMissingGlyph();
 		});
+	}
+
+	/**
+	 * Same as newer versions, characters that no font has are drawn as a box.
+	 */
+	private static Glyph createMissingGlyph() {
+		final BufferedImage bufferedImage = new BufferedImage(MISSING_GLYPH_WIDTH, MISSING_GLYPH_HEIGHT, BufferedImage.TYPE_INT_ARGB);
+		final Graphics2D graphics = bufferedImage.createGraphics();
+		graphics.setColor(Color.WHITE);
+		graphics.drawRect(0, 0, MISSING_GLYPH_WIDTH - 1, MISSING_GLYPH_HEIGHT - 1);
+		graphics.dispose();
+		return Page.add(bufferedImage, MISSING_GLYPH_WIDTH + 1, 0, 0, MISSING_GLYPH_WIDTH, MISSING_GLYPH_HEIGHT);
+	}
+
+	private static Glyph createEmptyGlyph(float advance) {
+		return new Glyph(null, advance, 0, 0, 0, 0, 0, 0, 0, 0);
 	}
 
 	private static void drawLine(Tessellator tessellator, float x1, float x2, float y) {
@@ -184,11 +216,149 @@ public final class TrueTypeFont {
 		return (int) ((component & 0xFF) * SHADOW_BRIGHTNESS);
 	}
 
+	/**
+	 * Images without transparency or with other formats are converted.
+	 */
+	private static BufferedImage copy(BufferedImage image, int x, int y, int width, int height) {
+		final BufferedImage newImage = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+		newImage.setRGB(0, 0, width, height, image.getRGB(x, y, width, height, null, 0, width), 0, width);
+		return newImage;
+	}
+
 	private static InputStream open(String namespace, String path) throws Exception {
 		return Minecraft.getMinecraft().getResourceManager().getResource(new ResourceLocation(namespace, path)).getInputStream();
 	}
 
-	private static final class Provider {
+	private interface Provider {
+
+		/**
+		 * @return {@code null} if the font does not have the character
+		 */
+		@Nullable
+		Glyph createGlyph(int codePoint);
+	}
+
+	/**
+	 * The font that Minecraft uses for languages with many characters.
+	 */
+	private static final class UnicodeProvider implements Provider {
+
+		private final byte[] sizes = new byte[CHARACTER_COUNT];
+		private final Map<Integer, BufferedImage> images = new HashMap<>();
+		private static final int CHARACTER_COUNT = 0x10000;
+		private static final int CHARACTERS_PER_ROW = 16;
+		private static final float SCALE = 0.5F;
+
+		private UnicodeProvider() throws Exception {
+			try (final InputStream inputStream = open("minecraft", "font/glyph_sizes.bin")) {
+				IOUtils.readFully(inputStream, sizes);
+			}
+		}
+
+		@Nullable
+		@Override
+		public Glyph createGlyph(int codePoint) {
+			if (codePoint == ' ') {
+				return createEmptyGlyph(4);
+			} else if (codePoint >= CHARACTER_COUNT || sizes[codePoint] == 0) {
+				return null;
+			}
+
+			final BufferedImage image = images.computeIfAbsent(codePoint >> 8, page -> {
+				try (final InputStream inputStream = open("minecraft", String.format("textures/font/unicode_page_%02x.png", page))) {
+					return ImageIO.read(inputStream);
+				} catch (Exception e) {
+					DummyClass.logException(e);
+					return new BufferedImage(CHARACTERS_PER_ROW, CHARACTERS_PER_ROW, BufferedImage.TYPE_INT_ARGB);
+				}
+			});
+			// The first and the last column that the character uses
+			final int start = sizes[codePoint] >> 4 & 0xF;
+			final int end = (sizes[codePoint] & 0xF) + 1;
+			if (end <= start) {
+				return null;
+			}
+			final int size = image.getWidth() / CHARACTERS_PER_ROW;
+			final int pixelsPerColumn = Math.max(1, size / CHARACTERS_PER_ROW);
+			final BufferedImage glyphImage = copy(image, (codePoint & 0xF) * size + start * pixelsPerColumn, (codePoint >> 4 & 0xF) * size, (end - start) * pixelsPerColumn, size);
+			return Page.add(glyphImage, (end - start) * SCALE + 1, 0, 0, (end - start) * SCALE, CHARACTERS_PER_ROW * SCALE);
+		}
+	}
+
+	/**
+	 * An image with rows of characters.
+	 */
+	private static final class BitmapProvider implements Provider {
+
+		private final BufferedImage image;
+		private final int characterWidth;
+		private final int characterHeight;
+		private final float scale;
+		private final float ascent;
+		private final Map<Integer, int[]> positions = new HashMap<>();
+		private static final int DEFAULT_HEIGHT = 8;
+
+		private BitmapProvider(JsonObject providerObject) throws Exception {
+			final ResourceLocation file = new ResourceLocation(providerObject.get("file").getAsString());
+			try (final InputStream inputStream = open(file.getResourceDomain(), "textures/" + file.getResourcePath())) {
+				image = ImageIO.read(inputStream);
+			}
+			final JsonArray rows = providerObject.getAsJsonArray("chars");
+			characterWidth = image.getWidth() / (int) rows.get(0).getAsString().codePoints().count();
+			characterHeight = image.getHeight() / rows.size();
+			scale = (providerObject.has("height") ? providerObject.get("height").getAsFloat() : DEFAULT_HEIGHT) / characterHeight;
+			ascent = providerObject.get("ascent").getAsFloat();
+			for (int i = 0; i < rows.size(); i++) {
+				final int[] codePoints = rows.get(i).getAsString().codePoints().toArray();
+				for (int j = 0; j < codePoints.length; j++) {
+					if (codePoints[j] != 0) {
+						positions.put(codePoints[j], new int[]{j * characterWidth, i * characterHeight});
+					}
+				}
+			}
+		}
+
+		@Nullable
+		@Override
+		public Glyph createGlyph(int codePoint) {
+			final int[] position = positions.get(codePoint);
+			if (position == null) {
+				return null;
+			}
+
+			final BufferedImage glyphImage = copy(image, position[0], position[1], characterWidth, characterHeight);
+			return Page.add(glyphImage, (int) (0.5 + getUsedWidth(glyphImage) * scale) + 1, 0, BITMAP_ASCENT - ascent, characterWidth * scale, characterHeight * scale);
+		}
+
+		private static int getUsedWidth(BufferedImage bufferedImage) {
+			for (int x = bufferedImage.getWidth() - 1; x >= 0; x--) {
+				for (int y = 0; y < bufferedImage.getHeight(); y++) {
+					if (bufferedImage.getRGB(x, y) >>> 24 != 0) {
+						return x + 1;
+					}
+				}
+			}
+			return 0;
+		}
+	}
+
+	private static final class SpaceProvider implements Provider {
+
+		private final Map<Integer, Float> advances = new HashMap<>();
+
+		private SpaceProvider(JsonObject providerObject) {
+			providerObject.getAsJsonObject("advances").entrySet().forEach(entry -> advances.put(entry.getKey().codePointAt(0), entry.getValue().getAsFloat()));
+		}
+
+		@Nullable
+		@Override
+		public Glyph createGlyph(int codePoint) {
+			final Float advance = advances.get(codePoint);
+			return advance == null ? null : createEmptyGlyph(advance);
+		}
+	}
+
+	private static final class VectorProvider implements Provider {
 
 		private final Font font;
 		private final float oversample;
@@ -199,7 +369,7 @@ public final class TrueTypeFont {
 		private static final int DEFAULT_SIZE = 11;
 		private static final int REFERENCE_SIZE = 100;
 
-		private Provider(JsonObject providerObject) throws Exception {
+		private VectorProvider(JsonObject providerObject) throws Exception {
 			final ResourceLocation file = new ResourceLocation(providerObject.get("file").getAsString());
 			final float size = providerObject.has("size") ? providerObject.get("size").getAsFloat() : DEFAULT_SIZE;
 			oversample = providerObject.has("oversample") ? providerObject.get("oversample").getAsFloat() : 1;
@@ -217,12 +387,18 @@ public final class TrueTypeFont {
 			}
 		}
 
-		private Glyph createGlyph(int codePoint) {
+		@Nullable
+		@Override
+		public Glyph createGlyph(int codePoint) {
+			if (!font.canDisplay(codePoint)) {
+				return null;
+			}
+
 			final GlyphVector glyphVector = font.createGlyphVector(FONT_RENDER_CONTEXT, new String(Character.toChars(codePoint)));
 			final float advance = glyphVector.getGlyphMetrics(0).getAdvance() / oversample;
 			final java.awt.Rectangle bounds = glyphVector.getPixelBounds(FONT_RENDER_CONTEXT, 0, 0);
 			if (bounds.isEmpty()) {
-				return new Glyph(null, advance, 0, 0, 0, 0, 0, 0, 0, 0);
+				return createEmptyGlyph(advance);
 			}
 
 			final BufferedImage bufferedImage = new BufferedImage(Math.min(bounds.width, PAGE_SIZE - PADDING), Math.min(bounds.height, PAGE_SIZE - PADDING), BufferedImage.TYPE_INT_ARGB);

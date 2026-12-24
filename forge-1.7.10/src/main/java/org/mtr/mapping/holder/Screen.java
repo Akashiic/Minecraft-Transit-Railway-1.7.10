@@ -1,5 +1,6 @@
 package org.mtr.mapping.holder;
 
+import net.minecraft.client.gui.GuiChat;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.client.gui.GuiScreen;
 import org.mtr.mapping.impl.TextData;
@@ -15,8 +16,8 @@ public final class Screen extends HolderBase<GuiScreen> {
 		if (data instanceof ScreenAbstractMapping screenAbstractMapping) {
 			return screenAbstractMapping.getTitle2();
 		} else {
-			// The mod finds the title screen by its translation key in newer versions
-			return new Text(data instanceof GuiMainMenu ? TextData.translatable("narrator.screen.title") : TextData.literal(""));
+			// The mod finds these screens by their translation keys in newer versions
+			return new Text(data instanceof GuiMainMenu ? TextData.translatable("narrator.screen.title") : data instanceof GuiChat ? TextData.translatable("chat_screen.title") : TextData.literal(""));
 		}
 	}
 
