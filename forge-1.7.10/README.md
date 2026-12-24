@@ -13,6 +13,7 @@ Put these in the `mods` folder of both the server and the client:
 | [GTNHLib](https://github.com/GTNewHorizons/GTNHLib) | 0.12.21 |
 | [UniMixins](https://github.com/LegacyModdingMC/UniMixins) | 0.3.1 |
 | [Hodgepodge](https://github.com/GTNewHorizons/Hodgepodge) | 2.8.31 (recommended, not required) |
+| [EndlessIDs](https://modrinth.com/mod/endlessids) | 1.7.4 (needed if the block IDs run out), with [FalsePatternLib](https://modrinth.com/mod/fplib) 1.12.2 and [ChunkAPI](https://modrinth.com/mod/chunkapi) 0.8.4 |
 
 Minecraft Forge has to be 10.13.4.1614 and the game has to run on Java 21 or newer. lwjgl3ify explains how to start the client and the server with a modern Java version.
 
@@ -44,6 +45,10 @@ The code in `../fabric/src/main/java` only uses Minecraft through Minecraft Mapp
 - `src/main/lang`: translations. A language that is not here uses English.
 
 A block in 1.7.10 only has 16 metadata values, so a block with more states is registered as several blocks. Only the first of them has an item.
+
+## Block IDs
+
+Because of this, the 194 blocks of the mod use 625 of the 4096 block IDs of vanilla. Large modpacks need EndlessIDs, which raises the limit. It was tested with all blocks of the mod above ID 4095 in the development client: placing, saving, reloading, block data in items and break particles. NotEnoughIDs was not tested.
 
 ## Differences from Newer Versions
 
