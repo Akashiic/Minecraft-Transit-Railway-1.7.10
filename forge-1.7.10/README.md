@@ -44,6 +44,8 @@ The code in `../fabric/src/main/java` only uses Minecraft through Minecraft Mapp
 - `buildSrc`: generates the source code and converts the resources (JSON models, translations, sounds, recipes and loot tables) and the bytecode of Transport Simulation Core.
 - `src/main/lang`: translations. A language that is not here uses English.
 
+Mixins have to work next to those of other mods. Do not use `@ModifyConstant`, `@Redirect` or `@Overwrite`: only one mod can use them at the same place, and the game crashes when the other one is required. Use `@Inject`, `@ModifyArg` or `@ModifyExpressionValue` (MixinExtras, included in UniMixins) instead.
+
 A block in 1.7.10 only has 16 metadata values, so a block with more states is registered as several blocks. Only the first of them has an item.
 
 ## Block IDs
