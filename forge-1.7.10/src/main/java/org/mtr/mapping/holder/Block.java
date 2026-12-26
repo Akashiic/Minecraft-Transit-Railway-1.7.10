@@ -10,10 +10,9 @@ import org.mtr.mapping.tool.HolderBase;
 public final class Block extends HolderBase<net.minecraft.block.Block> {
 
 	private static final int PIXELS_PER_BLOCK = 16;
-	private static final String AIR_TRANSLATION_KEY = "block.minecraft.air";
 
 	/**
-	 * Newer versions have one block for each color or material, but in this version, they only differ in metadata.
+	 * Vanilla blocks of this version keep their variants in the metadata, which only matters for their names.
 	 */
 	private final int metadata;
 
@@ -50,6 +49,9 @@ public final class Block extends HolderBase<net.minecraft.block.Block> {
 		return data instanceof BlockExtension blockExtension ? blockExtension.getDefaultState2() : new BlockState(StateData.get(data, 0));
 	}
 
+	/**
+	 * The variants of a block, such as the colors of wool, also have different map colors.
+	 */
 	public MapColor getDefaultMapColor() {
 		return new MapColor(data.getMapColor(metadata).colorValue);
 	}
@@ -58,11 +60,11 @@ public final class Block extends HolderBase<net.minecraft.block.Block> {
 		if (data instanceof BlockExtension blockExtension) {
 			return blockExtension.getTranslationKey2();
 		} else if (data == Blocks.air) {
-			return AIR_TRANSLATION_KEY;
+			return "block.minecraft.air";
 		} else {
-			// Only the item knows the name of each color or material
+			// The item knows the name of the variant, such as the color of wool
 			final net.minecraft.item.Item item = net.minecraft.item.Item.getItemFromBlock(data);
-			return (item == null || !item.getHasSubtypes() ? data.getUnlocalizedName() : item.getUnlocalizedName(new net.minecraft.item.ItemStack(item, 1, data.damageDropped(metadata)))) + ".name";
+			return (item == null ? data.getUnlocalizedName() : new net.minecraft.item.ItemStack(data, 1, data.damageDropped(metadata)).getUnlocalizedName()) + ".name";
 		}
 	}
 
