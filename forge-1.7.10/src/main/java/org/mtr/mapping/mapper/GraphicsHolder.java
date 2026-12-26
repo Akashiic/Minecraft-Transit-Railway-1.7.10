@@ -140,6 +140,7 @@ public final class GraphicsHolder extends DummyClass {
 		GL11.glEnable(GL11.GL_TEXTURE_2D);
 		GL11.glEnable(GL11.GL_ALPHA_TEST);
 		GL11.glAlphaFunc(GL11.GL_GREATER, TEXT_ALPHA_THRESHOLD);
+		GL11.glDepthFunc(GL11.GL_LEQUAL);
 		DrawState.setBlend(true);
 
 		if (vertexConsumer != null) {
