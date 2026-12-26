@@ -14,6 +14,12 @@ import org.mtr.mapping.tool.DummyClass;
 public final class GuiDrawing extends DummyClass {
 
 	private final GraphicsHolder graphicsHolder;
+	private int shapeCount;
+
+	/**
+	 * The color selector draws one shape for each pixel. This version would need several hundred megabytes to draw all of them at once.
+	 */
+	private static final int MAX_SHAPES = 0x4000;
 
 	public GuiDrawing(GraphicsHolder graphicsHolder) {
 		this.graphicsHolder = graphicsHolder;
@@ -31,6 +37,7 @@ public final class GuiDrawing extends DummyClass {
 
 	public void drawRectangle(double x1, double y1, double x2, double y2, double x3, double y3, double x4, double y4, int color) {
 		ColorHelper.unpackColor(color, (a, r, g, b) -> {
+			startShape();
 			Tessellator.instance.setColorRGBA(r, g, b, a);
 			Tessellator.instance.addVertex(x1, y1, 0);
 			Tessellator.instance.addVertex(x2, y2, 0);
@@ -52,6 +59,7 @@ public final class GuiDrawing extends DummyClass {
 	}
 
 	public void drawTexture(double x1, double y1, double x2, double y2, float u1, float v1, float u2, float v2) {
+		startShape();
 		Tessellator.instance.addVertexWithUV(x1, y1, 0, u1, v1);
 		Tessellator.instance.addVertexWithUV(x1, y2, 0, u1, v2);
 		Tessellator.instance.addVertexWithUV(x2, y2, 0, u2, v2);
@@ -69,14 +77,23 @@ public final class GuiDrawing extends DummyClass {
 		DrawState.setBlend(true);
 		GL11.glDepthFunc(GL11.GL_LEQUAL);
 		GL11.glColor4f(1, 1, 1, 1);
-		GL11.glPushMatrix();
+		DrawState.pushMatrix();
 		graphicsHolder.matrixStack.applyToOpenGL();
+		shapeCount = 0;
 		Tessellator.instance.startDrawingQuads();
+	}
+
+	private void startShape() {
+		if (shapeCount++ == MAX_SHAPES) {
+			shapeCount = 1;
+			Tessellator.instance.draw();
+			Tessellator.instance.startDrawingQuads();
+		}
 	}
 
 	private static void end() {
 		Tessellator.instance.draw();
-		GL11.glPopMatrix();
+		DrawState.popMatrix();
 		DrawState.end();
 	}
 }

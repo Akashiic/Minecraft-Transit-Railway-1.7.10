@@ -1,5 +1,7 @@
 package org.mtr.mapping.mapper;
 
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.entity.RenderManager;
@@ -63,11 +65,7 @@ public final class GraphicsHolder extends DummyClass {
 	}
 
 	private static void createInstanceSafe(GraphicsHolder graphicsHolder, Consumer<GraphicsHolder> consumer) {
-		try {
-			consumer.accept(graphicsHolder);
-		} catch (Exception e) {
-			logException(e);
-		}
+		DrawState.runSafe(() -> consumer.accept(graphicsHolder));
 
 		while (graphicsHolder.matrixPushes > 0) {
 			graphicsHolder.pop();
@@ -150,11 +148,26 @@ public final class GraphicsHolder extends DummyClass {
 			OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, light & 0xFFFF, light >> 16 & 0xFFFF);
 		}
 
-		GL11.glPushMatrix();
+		DrawState.pushMatrix();
 		matrixStack.applyToOpenGL();
 		TextRenderer.draw(segments, x, y, color, shadow);
-		GL11.glPopMatrix();
+		DrawState.popMatrix();
 		DrawState.end();
+	}
+
+	/**
+	 * Draws text on the screen and hides everything outside of a rectangle.
+	 */
+	public void drawTextInside(MutableText mutableText, int x, int y, int color, int x1, int y1, int x2, int y2) {
+		final Minecraft minecraft = Minecraft.getMinecraft();
+		final int scale = new ScaledResolution(minecraft, minecraft.displayWidth, minecraft.displayHeight).getScaleFactor();
+		GL11.glEnable(GL11.GL_SCISSOR_TEST);
+		try {
+			GL11.glScissor(x1 * scale, minecraft.displayHeight - y2 * scale, Math.max(0, x2 - x1) * scale, Math.max(0, y2 - y1) * scale);
+			drawText(mutableText, x, y, color, true, DEFAULT_LIGHT);
+		} finally {
+			GL11.glDisable(GL11.GL_SCISSOR_TEST);
+		}
 	}
 
 	public void drawCenteredText(String text, int centerX, int y, int color) {
@@ -236,13 +249,16 @@ public final class GraphicsHolder extends DummyClass {
 			OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, light & 0xFFFF, light >> 16 & 0xFFFF);
 			RenderHelper.enableStandardItemLighting();
 			GL11.glColor4f(1, 1, 1, 1);
-			GL11.glPushMatrix();
+			DrawState.pushMatrix();
 			matrixStack.applyToOpenGL();
 			// The position of players is at their eyes in this version
 			EntityHelper.isRenderingHiddenPlayer = true;
-			RenderManager.instance.renderEntityWithPosYaw(entity.data, x, y + entity.data.yOffset - (EntityHelper.isHidden(entity.data) ? EntityHelper.HIDDEN_PLAYER_OFFSET : 0), z, yaw, tickDelta);
-			EntityHelper.isRenderingHiddenPlayer = false;
-			GL11.glPopMatrix();
+			try {
+				RenderManager.instance.renderEntityWithPosYaw(entity.data, x, y + entity.data.yOffset - (EntityHelper.isHidden(entity.data) ? EntityHelper.HIDDEN_PLAYER_OFFSET : 0), z, yaw, tickDelta);
+			} finally {
+				EntityHelper.isRenderingHiddenPlayer = false;
+			}
+			DrawState.popMatrix();
 			DrawState.end();
 		}
 	}

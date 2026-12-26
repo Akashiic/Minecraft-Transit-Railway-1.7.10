@@ -15,7 +15,7 @@ public final class BlockState extends HolderBase<StateData> {
 	}
 
 	public org.mtr.mapping.holder.Block getBlock() {
-		return new org.mtr.mapping.holder.Block(data.block);
+		return new org.mtr.mapping.holder.Block(data.block, data.definition == null ? data.index : 0);
 	}
 
 	public boolean contains(Property<?> property) {

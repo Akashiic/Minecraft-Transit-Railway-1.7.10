@@ -4,11 +4,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.RenderHelper;
+import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.texture.TextureMap;
 import org.joml.Vector3f;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.Display;
 import org.lwjgl.opengl.GL11;
+import org.mtr.mapping.tool.DummyClass;
 
 import java.nio.FloatBuffer;
 
@@ -16,6 +18,9 @@ import java.nio.FloatBuffer;
  * Sets up OpenGL for rendering in the world and restores the previous state afterwards.
  */
 public final class DrawState {
+
+	private static int attributeDepth;
+	private static int matrixDepth;
 
 	private static final int ATTRIBUTES = GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_LIGHTING_BIT | GL11.GL_CURRENT_BIT | GL11.GL_POLYGON_BIT | GL11.GL_LINE_BIT;
 	private static final float ALPHA_THRESHOLD = 0.1F;
@@ -35,10 +40,46 @@ public final class DrawState {
 
 	public static void begin() {
 		GL11.glPushAttrib(ATTRIBUTES);
+		attributeDepth++;
 	}
 
 	public static void end() {
 		GL11.glPopAttrib();
+		attributeDepth--;
+	}
+
+	public static void pushMatrix() {
+		GL11.glPushMatrix();
+		matrixDepth++;
+	}
+
+	public static void popMatrix() {
+		GL11.glPopMatrix();
+		matrixDepth--;
+	}
+
+	/**
+	 * Draws something and logs any exception. If an exception was thrown between the start and the end of a shape, everything that is still open is closed. Otherwise, the game would crash as soon as anything else is drawn.
+	 */
+	public static void runSafe(Runnable runnable) {
+		final int oldAttributeDepth = attributeDepth;
+		final int oldMatrixDepth = matrixDepth;
+		try {
+			runnable.run();
+		} catch (Exception e) {
+			DummyClass.logException(e);
+			try {
+				Tessellator.instance.draw();
+			} catch (IllegalStateException ignored) {
+				// No shape was open
+			}
+			while (matrixDepth > oldMatrixDepth) {
+				popMatrix();
+			}
+			while (attributeDepth > oldAttributeDepth) {
+				end();
+			}
+		}
 	}
 
 	public static void apply(RenderLayerData renderLayer) {

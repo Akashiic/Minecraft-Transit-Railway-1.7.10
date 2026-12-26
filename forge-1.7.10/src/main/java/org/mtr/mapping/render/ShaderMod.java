@@ -17,6 +17,8 @@ public final class ShaderMod {
 	private static final MethodHandle SETUP_BEACON_BEAM = findSetupBeaconBeamMethod();
 	private static final MethodHandle TEARDOWN_BEACON_BEAM = findTeardownBeaconBeamMethod();
 
+	private static boolean hasLogged;
+
 	private ShaderMod() {
 	}
 
@@ -31,7 +33,8 @@ public final class ShaderMod {
 		try {
 			return (boolean) IS_RENDERING_SHADOW_PASS.invokeExact();
 		} catch (Throwable e) {
-			throw new IllegalStateException(e);
+			logOnce(e);
+			return false;
 		}
 	}
 
@@ -51,8 +54,18 @@ public final class ShaderMod {
 			try {
 				methodHandle.invokeExact();
 			} catch (Throwable e) {
-				throw new IllegalStateException(e);
+				logOnce(e);
 			}
+		}
+	}
+
+	/**
+	 * A problem in Angelica should not close the game, and these methods are called several times per frame.
+	 */
+	private static void logOnce(Throwable e) {
+		if (!hasLogged) {
+			hasLogged = true;
+			DummyClass.logException(e instanceof Exception exception ? exception : new Exception(e));
 		}
 	}
 
