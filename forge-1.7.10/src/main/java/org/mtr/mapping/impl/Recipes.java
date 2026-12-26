@@ -11,6 +11,7 @@ import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.oredict.OreDictionary;
+import net.minecraftforge.oredict.RecipeSorter;
 import net.minecraftforge.oredict.ShapedOreRecipe;
 import net.minecraftforge.oredict.ShapelessOreRecipe;
 import org.apache.commons.io.IOUtils;
@@ -43,6 +44,8 @@ public final class Recipes {
 	 * Call this after all mods have registered their items to the ore dictionary.
 	 */
 	public static void register() {
+		// Other mods dye eight blocks around a dye too, and Et Futurum even sorts its recipes before the vanilla ones
+		RecipeSorter.register("mtr:station_color", StationColorRecipe.class, RecipeSorter.Category.SHAPED, "before:etfuturum:shaped before:minecraft:shaped");
 		registerIngredients();
 		try (final InputStream inputStream = Recipes.class.getResourceAsStream(PATH)) {
 			for (final JsonElement element : new JsonParser().parse(IOUtils.toString(inputStream, StandardCharsets.UTF_8)).getAsJsonArray()) {
@@ -70,7 +73,8 @@ public final class Recipes {
 				parameters.add(entry.getKey().charAt(0));
 				parameters.add(getIngredient(entry.getValue()));
 			});
-			GameRegistry.addRecipe(new ShapedOreRecipe(result, parameters.toArray()));
+			final boolean isStationColorDyeing = resultObject.get("item").getAsString().startsWith("mtr:station_color_") && parameters.contains('D');
+			GameRegistry.addRecipe(isStationColorDyeing ? new StationColorRecipe(result, parameters.toArray()) : new ShapedOreRecipe(result, parameters.toArray()));
 		} else {
 			final JsonArray ingredients = jsonObject.getAsJsonArray("ingredients");
 			for (final JsonElement ingredient : ingredients) {
@@ -142,7 +146,9 @@ public final class Recipes {
 		INGREDIENTS.put("minecraft:stone_bricks", new ItemStack(Blocks.stonebrick));
 		INGREDIENTS.put("minecraft:white_wool", new ItemStack(Blocks.wool));
 
-		putNewItem("#c:concrete_powders", null, new ItemStack(Blocks.hardened_clay));
+		// Concrete powder is made of sand and gravel, and gravel already makes another station color block
+		final Item concretePowder = (Item) Item.itemRegistry.getObject("etfuturum:concrete_powder");
+		INGREDIENTS.put("#c:concrete_powders", concretePowder == null ? any(Blocks.sand) : registerOre("mtrConcretePowders", any(Blocks.sand), new ItemStack(concretePowder, 1, OreDictionary.WILDCARD_VALUE)));
 		putNewItem("#c:concretes", null, any(Blocks.stained_hardened_clay));
 		putNewItem("#c:iron_nuggets", "nuggetIron", new ItemStack(Items.gold_nugget));
 		putNewItem("minecraft:andesite", "stoneAndesite", new ItemStack(Blocks.mossy_cobblestone));
@@ -180,6 +186,16 @@ public final class Recipes {
 			INGREDIENTS.put(name, new ItemStack(item, 1, OreDictionary.WILDCARD_VALUE));
 		} else {
 			INGREDIENTS.put(name, oreName == null || OreDictionary.getOres(oreName).isEmpty() ? replacement : oreName);
+		}
+	}
+
+	/**
+	 * A recipe that takes priority over recipes of other mods with the same shape.
+	 */
+	private static final class StationColorRecipe extends ShapedOreRecipe {
+
+		private StationColorRecipe(ItemStack result, Object... parameters) {
+			super(result, parameters);
 		}
 	}
 }
