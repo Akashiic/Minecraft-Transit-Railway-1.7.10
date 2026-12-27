@@ -39,9 +39,9 @@ The mod is `build/libs/mtr-4.0.5-1.7.10.jar`. Without `VERSION`, the version is 
 
 The code in `../fabric/src/main/java` only uses Minecraft through Minecraft Mappings (`org.mtr.mapping`). This project implements that library for 1.7.10, so features and fixes that are made upstream do not have to be ported one by one.
 
-- `src/main/java/org/mtr/mapping`: the implementation of Minecraft Mappings. `holder` has the classes of newer versions, `registry` and `mapper` have the API, `impl` has the logic behind them, `render` has the models and the renderer and `mixin` has the mixins.
-- `src/main/java/org/mtr/mod`: classes that replace an upstream class with the same path. Keep these as few as possible.
-- `buildSrc`: generates the source code and converts the resources (JSON models, translations, sounds, recipes and loot tables) and the bytecode of Transport Simulation Core.
+- `src/main/java/org/mtr/mapping`: the implementation of Minecraft Mappings. `holder` has the classes of newer versions, `registry` and `mapper` have the API, `impl` has the logic behind them, `render` has the models and the renderer and `mixin` has the mixins. `mixin/core` has fixes for Transport Simulation Core and the common part of Minecraft Mappings, which are only included as bytecode.
+- `src/main/java/org/mtr/mod`: classes that replace an upstream class with the same path, and a few new ones. Keep these as few as possible.
+- `buildSrc`: generates the source code and converts the resources (JSON models, translations, sounds, recipes and loot tables) and the bytecode of Transport Simulation Core. `SourceGenerator` also has small patches for upstream classes; the build fails if the patched code has changed upstream.
 - `src/main/lang`: translations. A language that is not here uses English.
 
 Mixins have to work next to those of other mods. Do not use `@ModifyConstant`, `@Redirect` or `@Overwrite`: only one mod can use them at the same place, and the game crashes when the other one is required. Use `@Inject`, `@ModifyArg` or `@ModifyExpressionValue` (MixinExtras, included in UniMixins) instead.
@@ -60,6 +60,9 @@ Because of this, the 194 blocks of the mod use 625 of the 4096 block IDs of vani
 - The slope of an escalator is up to 1/16 of a block lower for collisions, because the step height of players is smaller.
 - A dimension that another mod creates while the server is running needs a server restart before railways can be used there. A warning is logged.
 - Drivers can only use the driver key in the main hand, because there is no off hand.
+- A cable car route that repeats indefinitely stops sending out cabins when they fill the loop. Upstream adds one every eight seconds forever.
+- The server checks if a player is allowed to change the railway. In adventure mode, this needs a brush, a dashboard, a lift refresher or a rail tool in the hand, and nothing can be deleted.
+- The server ignores packets from players that are larger than about 16 MB.
 - The client and the server need the same build of the mod, because the port compresses its own packets.
 
 Shader packs work with [Angelica](https://github.com/GTNewHorizons/Angelica), which is optional. The option to disable shadows needs it.

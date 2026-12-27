@@ -1,6 +1,7 @@
 package org.mtr.mapping.holder;
 
 import net.minecraft.nbt.NBTTagCompound;
+import org.mtr.mapping.impl.NbtLimits;
 import org.mtr.mapping.tool.HolderBase;
 
 import java.util.List;
@@ -68,7 +69,7 @@ public final class CompoundTag extends HolderBase<NBTTagCompound> {
 	}
 
 	public void putString(String key, String value) {
-		data.setString(key, value);
+		data.setString(key, NbtLimits.limitString(value));
 	}
 
 	public int[] getIntArray(String key) {

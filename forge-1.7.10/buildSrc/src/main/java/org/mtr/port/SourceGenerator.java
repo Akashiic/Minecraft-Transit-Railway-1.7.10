@@ -26,6 +26,20 @@ import java.util.stream.Stream;
  */
 public final class SourceGenerator {
 
+	/**
+	 * These are changed by the patches below instead of being compiled as they are.
+	 */
+	public static final List<String> PATCHED_SOURCES = List.of(
+			"org/mtr/mod/Init.java",
+			"org/mtr/mod/InitClient.java",
+			"org/mtr/mod/block/BlockEscalatorBase.java",
+			"org/mtr/mod/client/MinecraftClientData.java",
+			"org/mtr/mod/client/VehicleRidingMovement.java",
+			"org/mtr/mod/data/ArrivalsCacheServer.java",
+			"org/mtr/mod/packet/PacketAddBalance.java",
+			"org/mtr/mod/packet/PacketForwardClientRequest.java"
+	);
+
 	private final Path mtrRoot;
 	private final Path output;
 
@@ -53,6 +67,10 @@ public final class SourceGenerator {
 		generateWebserverResources(javaOutput);
 		patchInit(mtrRoot, javaOutput);
 		patchEscalator(mtrRoot, javaOutput);
+		patchClientReset(mtrRoot, javaOutput);
+		patchRiding(mtrRoot, javaOutput);
+		patchArrivals(mtrRoot, javaOutput);
+		patchPackets(mtrRoot, javaOutput);
 	}
 
 	/**
@@ -90,6 +108,33 @@ public final class SourceGenerator {
 		content = replace(content, "\t\t\t\tfinal String dimension = getWorldId(new World(serverWorld.data));\n", "\t\t\t\tfinal String dimension = getWorldId(new World(serverWorld.data));\n\t\t\t\tif (!WORLD_ID_LIST.contains(dimension) && UNKNOWN_WORLD_IDS.add(dimension)) {\n\t\t\t\t\tLOGGER.warn(\"The dimension [{}] was created after the server started; restart the server to use railways there\", dimension);\n\t\t\t\t}\n");
 		content = replace(content, "\t\t\tWORLD_ID_LIST.clear();\n", "\t\t\tWORLD_ID_LIST.clear();\n\t\t\tUNKNOWN_WORLD_IDS.clear();\n");
 		content = replace(content, "\tprivate static final ObjectArrayList<String> WORLD_ID_LIST = new ObjectArrayList<>();\n", "\tprivate static final ObjectArrayList<String> WORLD_ID_LIST = new ObjectArrayList<>();\n\tprivate static final java.util.Set<String> UNKNOWN_WORLD_IDS = new java.util.HashSet<>();\n");
+		// Without this, the simulation keeps the last state of a player that has left. After coming back, trains and lifts that do not move are missing, and a player who left inside a train stays in it.
+		content = replace(content, "\t\tREGISTRY.setupPackets(new Identifier(MOD_ID, \"packet\"));\n", """
+				\t\tREGISTRY.setupPackets(new Identifier(MOD_ID, "packet"));
+				\t\tREGISTRY.setServerPacketFilter((packetHandler, serverPlayerEntity) -> {
+				\t\t\tif (main != null) {
+				\t\t\t\torg.mtr.mod.data.SimulationPlayers.checkDimension(main, serverPlayerEntity);
+				\t\t\t}
+				\t\t\treturn org.mtr.mod.packet.PacketPermission.isAllowed(packetHandler, serverPlayerEntity);
+				\t\t});
+				""");
+		content = replace(content, "registerPlayerJoin((minecraftServer, serverPlayerEntity) -> updatePlayer(serverPlayerEntity, false));", """
+				registerPlayerJoin((minecraftServer, serverPlayerEntity) -> {
+				\t\t\tupdatePlayer(serverPlayerEntity, false);
+				\t\t\tif (main != null) {
+				\t\t\t\torg.mtr.mod.data.SimulationPlayers.join(main, serverPlayerEntity);
+				\t\t\t}
+				\t\t});""");
+		content = replace(content, "registerPlayerDisconnect((minecraftServer, serverPlayerEntity) -> RIDING_PLAYERS.remove(serverPlayerEntity.getUuid()));", """
+				registerPlayerDisconnect((minecraftServer, serverPlayerEntity) -> {
+				\t\t\tif (!org.mtr.mod.data.SimulationPlayers.isReplaced(serverPlayerEntity)) {
+				\t\t\t\tRIDING_PLAYERS.remove(serverPlayerEntity.getUuid());
+				\t\t\t\tif (main != null) {
+				\t\t\t\t\torg.mtr.mod.data.SimulationPlayers.disconnect(main, serverPlayerEntity);
+				\t\t\t\t}
+				\t\t\t}
+				\t\t});""");
+		content = replace(content, "\t\t\tif (main != null) {\n\t\t\t\tif (!Config.getServer().getUseThreadedSimulation()) {\n", "\t\t\tif (main != null) {\n\t\t\t\torg.mtr.mod.data.SimulationPlayers.checkDimensions(main);\n\t\t\t\tif (!Config.getServer().getUseThreadedSimulation()) {\n");
 		write(javaOutput.resolve("mod/Init.java"), content);
 	}
 
@@ -100,6 +145,92 @@ public final class SourceGenerator {
 		String content = read(mtrRoot.resolve("fabric/src/main/java/org/mtr/mod/block/BlockEscalatorBase.java"));
 		content = replace(content, "Block.createCuboidShape(0, 0, 0, 16, 8, 16), IBlock.getVoxelShapeByDirection(0, 8, 0, 16, 15, 8,", "Block.createCuboidShape(0, 0, 0, 16, 7, 16), IBlock.getVoxelShapeByDirection(0, 7, 0, 16, 15, 8,");
 		write(javaOutput.resolve("mod/block/BlockEscalatorBase.java"), content);
+	}
+
+	/**
+	 * The data of the previous world is only removed once per tick. An update that arrives in the same tick as the new world would be removed as well, and the server does not send it again.
+	 */
+	private static void patchClientReset(Path mtrRoot, Path javaOutput) throws IOException {
+		String content = read(mtrRoot.resolve("fabric/src/main/java/org/mtr/mod/InitClient.java"));
+		content = replace(content, """
+				\t\t\t\t// If world or dimension changed, reset the data
+				\t\t\t\tif (lastClientWorld == null || !lastClientWorld.equals(clientWorld)) {
+				\t\t\t\t\tlastClientWorld = clientWorld;
+				\t\t\t\t\tMinecraftClientData.reset();
+				\t\t\t\t}
+				""", "\t\t\t\tresetIfWorldChanged();\n");
+		content = replace(content, "\tpublic static void init() {\n", """
+				\t/**
+				\t * If world or dimension changed, reset the data
+				\t */
+				\tprivate static void resetIfWorldChanged() {
+				\t\tfinal ClientWorld clientWorld = MinecraftClient.getInstance().getWorldMapped();
+				\t\tif (clientWorld != null && (lastClientWorld == null || !lastClientWorld.equals(clientWorld))) {
+				\t\t\tlastClientWorld = clientWorld;
+				\t\t\tMinecraftClientData.reset();
+				\t\t}
+				\t}
+
+				\tpublic static void init() {
+				\t\tREGISTRY_CLIENT.setBeforePacket(InitClient::resetIfWorldChanged);
+				""");
+		write(javaOutput.resolve("mod/InitClient.java"), content);
+
+		// Players that were inside a train in the previous world stayed invisible
+		content = read(mtrRoot.resolve("fabric/src/main/java/org/mtr/mod/client/MinecraftClientData.java"));
+		content = replace(content, "\tpublic static void reset() {\n", "\tpublic static void reset() {\n\t\torg.mtr.mapping.mapper.EntityHelper.HIDDEN_PLAYERS.clear();\n");
+		write(javaOutput.resolve("mod/client/MinecraftClientData.java"), content);
+	}
+
+	/**
+	 * The condition was checked after the value had changed, so the server only knew about a new passenger after they moved inside the vehicle.
+	 */
+	private static void patchRiding(Path mtrRoot, Path javaOutput) throws IOException {
+		String content = read(mtrRoot.resolve("fabric/src/main/java/org/mtr/mod/client/VehicleRidingMovement.java"));
+		content = replace(content, "\t\t\t\t\tridingDepotId = depotId;\n", "\t\t\t\t\tfinal boolean isNewPassenger = ridingVehicleId == 0;\n\t\t\t\t\tridingDepotId = depotId;\n");
+		content = replace(content, "\t\t\t\t\tif (ridingVehicleId == 0) {\n\t\t\t\t\t\tsendUpdate(false);\n", "\t\t\t\t\tif (isNewPassenger) {\n\t\t\t\t\t\tsendUpdate(false);\n");
+		write(javaOutput.resolve("mod/client/VehicleRidingMovement.java"), content);
+	}
+
+	/**
+	 * The cache kept the first world with that name, even after another save was opened or the dimension was unloaded and loaded again.
+	 */
+	private static void patchArrivals(Path mtrRoot, Path javaOutput) throws IOException {
+		String content = read(mtrRoot.resolve("fabric/src/main/java/org/mtr/mod/data/ArrivalsCacheServer.java"));
+		content = replace(content, "\tprivate final World world;\n", "\tprivate World world;\n");
+		content = replace(content, "\t\treturn INSTANCES.computeIfAbsent(MinecraftServerHelper.getWorldId(world).data.toString(), worldId -> new ArrivalsCacheServer(world));\n", """
+				\t\tfinal ArrivalsCacheServer instance = INSTANCES.computeIfAbsent(MinecraftServerHelper.getWorldId(world).data.toString(), worldId -> new ArrivalsCacheServer(world));
+				\t\tinstance.world = world;
+				\t\treturn instance;
+				""");
+		write(javaOutput.resolve("mod/data/ArrivalsCacheServer.java"), content);
+	}
+
+	/**
+	 * Packets can come from a modified client, so the server has to check them.
+	 */
+	private static void patchPackets(Path mtrRoot, Path javaOutput) throws IOException {
+		// The same condition as for the buttons in TicketMachineScreen
+		String content = read(mtrRoot.resolve("fabric/src/main/java/org/mtr/mod/packet/PacketAddBalance.java"));
+		content = replace(content, "\t\tfinal ServerWorld serverWorld = serverPlayerEntity.getServerWorld();\n", """
+				\t\tif (index < 0 || index >= BUTTON_COUNT || PlayerHelper.getPlayerInventory(new PlayerEntity(serverPlayerEntity.data)).count(Items.getEmeraldMapped()) < Math.pow(2, index)) {
+				\t\t\treturn;
+				\t\t}
+				\t\tfinal ServerWorld serverWorld = serverPlayerEntity.getServerWorld();
+				""");
+		content = replace(content, "\tprivate static final int EMERALD_TO_DOLLAR = 10;\n", "\tprivate static final int EMERALD_TO_DOLLAR = 10;\n\tprivate static final int BUTTON_COUNT = 10;\n");
+		write(javaOutput.resolve("mod/packet/PacketAddBalance.java"), content);
+
+		// Without the slash, the endpoint could contain another host. Without a port, the request cannot be sent.
+		content = read(mtrRoot.resolve("fabric/src/main/java/org/mtr/mod/packet/PacketForwardClientRequest.java"));
+		content = replace(content, "\t\tInit.REQUEST_HELPER.sendRequest(\n", """
+				\t\tif (Init.getServerPort() <= 0 || !endpoint.startsWith("/")) {
+				\t\t\tInit.REGISTRY.sendPacketToClient(serverPlayerEntity, new PacketForwardClientRequest("The online system map is disabled on this server.", endpoint, callbackId));
+				\t\t\treturn;
+				\t\t}
+				\t\tInit.REQUEST_HELPER.sendRequest(
+				""");
+		write(javaOutput.resolve("mod/packet/PacketForwardClientRequest.java"), content);
 	}
 
 	private static String replace(String content, String target, String replacement) {

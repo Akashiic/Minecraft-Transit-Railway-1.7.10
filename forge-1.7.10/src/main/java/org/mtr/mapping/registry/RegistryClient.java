@@ -23,6 +23,7 @@ import org.mtr.mapping.mapper.BlockEntityExtension;
 import org.mtr.mapping.mapper.BlockEntityRenderer;
 import org.mtr.mapping.mapper.EntityExtension;
 import org.mtr.mapping.mapper.EntityRenderer;
+import org.mtr.mapping.impl.SequentialScheduler;
 import org.mtr.mapping.render.BlockEntityRendererDispatcher;
 import org.mtr.mapping.render.BlockModelRenderer;
 import org.mtr.mapping.render.BlockModels;
@@ -44,6 +45,8 @@ public final class RegistryClient extends DummyClass {
 	private final BlockEntityRendererDispatcher blockEntityRendererDispatcher = new BlockEntityRendererDispatcher();
 	private final EntityRendererDispatcher entityRendererDispatcher = new EntityRendererDispatcher();
 	private final Registry registry;
+	private Runnable beforePacket = () -> {
+	};
 
 	@Nullable
 	private static RegistryClient instance;
@@ -123,10 +126,17 @@ public final class RegistryClient extends DummyClass {
 		}
 	}
 
+	/**
+	 * @param beforePacket called on the client thread before a packet from the server is handled
+	 */
+	public void setBeforePacket(Runnable beforePacket) {
+		this.beforePacket = beforePacket;
+	}
+
 	public <T extends PacketHandler> void sendPacketToServer(T data) {
 		final NetHandlerPlayClient netHandler = Minecraft.getMinecraft().getNetHandler();
 		if (registry.channel != null && netHandler != null) {
-			Registry.createPacket(data).send(byteBuf -> registry.channel.sendToServer(registry.wrapPacket(byteBuf, netHandler.getNetworkManager())), MinecraftClient.getInstance()::execute);
+			Registry.createPacket(data).send(byteBuf -> registry.channel.sendToServer(registry.wrapPacket(byteBuf, netHandler.getNetworkManager())), new SequentialScheduler(MinecraftClient.getInstance()::execute));
 		}
 	}
 
@@ -135,7 +145,10 @@ public final class RegistryClient extends DummyClass {
 	 */
 	@SubscribeEvent
 	public void receivePacketFromServer(FMLNetworkEvent.ClientCustomPacketEvent event) {
-		registry.receivePacket(event.packet.payload(), PacketHandler::runClient, MinecraftClient.getInstance()::execute);
+		registry.receivePacket(event.manager, Registry.MAX_PARTS_FROM_SERVER, event.packet.payload(), packetHandler -> {
+			beforePacket.run();
+			packetHandler.runClient();
+		}, MinecraftClient.getInstance()::execute);
 	}
 
 	@FunctionalInterface

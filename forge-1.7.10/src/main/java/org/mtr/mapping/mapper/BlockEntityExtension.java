@@ -9,11 +9,13 @@ import net.minecraft.network.Packet;
 import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.World;
+import org.apache.logging.log4j.LogManager;
 import org.mtr.mapping.holder.BlockEntityAbstractMapping;
 import org.mtr.mapping.holder.BlockEntityType;
 import org.mtr.mapping.holder.BlockPos;
 import org.mtr.mapping.holder.BlockState;
 import org.mtr.mapping.holder.CompoundTag;
+import org.mtr.mapping.impl.NbtLimits;
 import org.mtr.mapping.render.BlockEntityRendererDispatcher;
 
 import javax.annotation.Nullable;
@@ -68,10 +70,15 @@ public abstract class BlockEntityExtension extends BlockEntityAbstractMapping {
 	public void readCompoundTag(CompoundTag compoundTag) {
 	}
 
+	@Nullable
 	@Override
 	public final Packet getDescriptionPacket() {
 		final NBTTagCompound nbt = new NBTTagCompound();
 		writeCompoundTag(new CompoundTag(nbt));
+		if (!NbtLimits.fitsIntoPacket(nbt)) {
+			LogManager.getLogger("MinecraftMappings").warn("The data of the block entity [{}] at {}, {}, {} is too large to be sent to players", type.data, xCoord, yCoord, zCoord);
+			return null;
+		}
 		return new S35PacketUpdateTileEntity(xCoord, yCoord, zCoord, -1, nbt);
 	}
 

@@ -10,7 +10,13 @@
 		"EntityPlayerMPMixin",
 		"MinecraftServerMixin",
 		"NetHandlerPlayServerMixin",
-		"TileEntityMixin"
+		"TileEntityMixin",
+		"core.DepotMixin",
+		"core.FileLoaderMixin",
+		"core.MainAccessor",
+		"core.PacketBufferReceiverMixin",
+		"core.SidingMixin",
+		"core.VehicleSchemaAccessor"
 	],
 	"client": [
 		"EntityRendererMixin",
