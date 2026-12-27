@@ -4,9 +4,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
+import org.mtr.mapping.impl.TextInput;
 import org.mtr.mapping.impl.Widget;
 import org.mtr.mapping.mapper.GraphicsHolder;
 import org.mtr.mapping.mapper.GuiDrawing;
+import org.mtr.mapping.render.FrameTimer;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -158,6 +160,11 @@ public abstract class ScreenAbstractMapping extends GuiScreen {
 		if (widget != null) {
 			widget.setFocused2(true);
 		}
+		updateTextInput();
+	}
+
+	private void updateTextInput() {
+		TextInput.setActive(focusedWidget instanceof TextFieldWidgetAbstractMapping textField && textField.canType());
 	}
 
 	/**
@@ -227,6 +234,7 @@ public abstract class ScreenAbstractMapping extends GuiScreen {
 		lastMouseX = getMouseX();
 		lastMouseY = getMouseY();
 		init2();
+		updateTextInput();
 	}
 
 	@Override
@@ -247,16 +255,24 @@ public abstract class ScreenAbstractMapping extends GuiScreen {
 	@Override
 	public final void updateScreen() {
 		tick2();
+		// Screens can also disable or hide text fields
+		if (Minecraft.getMinecraft().currentScreen == this) {
+			updateTextInput();
+		}
 	}
 
+	/**
+	 * @param partialTick the position between two ticks, but newer versions use the time since the last frame
+	 */
 	@Override
-	public final void drawScreen(int mouseX, int mouseY, float delta) {
-		GraphicsHolder.createForGui(graphicsHolder -> render(graphicsHolder, mouseX, mouseY, delta));
+	public final void drawScreen(int mouseX, int mouseY, float partialTick) {
+		GraphicsHolder.createForGui(graphicsHolder -> render(graphicsHolder, mouseX, mouseY, FrameTimer.getLastFrameDuration()));
 	}
 
 	@Override
 	public final void onGuiClosed() {
 		Keyboard.enableRepeatEvents(false);
+		TextInput.setActive(false);
 		removed2();
 	}
 
@@ -287,6 +303,7 @@ public abstract class ScreenAbstractMapping extends GuiScreen {
 
 		if (button >= 0) {
 			if (Mouse.getEventButtonState()) {
+				SliderWidgetAbstractMapping.canActivateOnFocus = true;
 				mouseClicked2(mouseX, mouseY, button);
 			} else {
 				mouseReleased2(mouseX, mouseY, button);
@@ -301,6 +318,12 @@ public abstract class ScreenAbstractMapping extends GuiScreen {
 
 	@Override
 	protected final void keyTyped(char character, int keyCode) {
+		if (keyCode == Keyboard.KEY_TAB) {
+			SliderWidgetAbstractMapping.canActivateOnFocus = true;
+		} else if (keyCode == Keyboard.KEY_UP || keyCode == Keyboard.KEY_DOWN || keyCode == Keyboard.KEY_LEFT || keyCode == Keyboard.KEY_RIGHT) {
+			SliderWidgetAbstractMapping.canActivateOnFocus = false;
+		}
+
 		if (keyCode == Keyboard.KEY_ESCAPE) {
 			onClose2();
 		} else if (keyCode == Keyboard.KEY_TAB) {

@@ -3,6 +3,7 @@ package org.mtr.mapping.holder;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.util.ChatAllowedCharacters;
 import org.lwjgl.input.Keyboard;
+import org.mtr.mapping.impl.TextInput;
 import org.mtr.mapping.impl.Widget;
 import org.mtr.mapping.mapper.GraphicsHolder;
 import org.mtr.mapping.mapper.GuiDrawing;
@@ -103,26 +104,27 @@ public abstract class TextFieldWidgetAbstractMapping extends Widget {
 
 	@Override
 	public boolean keyPressed(char character, int keyCode) {
-		if (!visible || !active || !isFocused2()) {
+		if (!canType()) {
 			return false;
 		}
 
 		final boolean isShift = GuiScreen.isShiftKeyDown();
 		final boolean isControl = GuiScreen.isCtrlKeyDown();
+		final char shortcut = getShortcut(character, isControl, isShift);
 
-		if (isControl && keyCode == Keyboard.KEY_A) {
+		if (shortcut == 'a') {
 			cursor = text.length();
 			selectionEnd = 0;
 			updateFirstCharacter(cursor);
 			return true;
-		} else if (isControl && keyCode == Keyboard.KEY_C) {
+		} else if (shortcut == 'c') {
 			GuiScreen.setClipboardString(getSelectedText());
 			return true;
-		} else if (isControl && keyCode == Keyboard.KEY_X) {
+		} else if (shortcut == 'x') {
 			GuiScreen.setClipboardString(getSelectedText());
 			write("");
 			return true;
-		} else if (isControl && keyCode == Keyboard.KEY_V) {
+		} else if (shortcut == 'v') {
 			write(GuiScreen.getClipboardString());
 			return true;
 		}
@@ -148,7 +150,9 @@ public abstract class TextFieldWidgetAbstractMapping extends Widget {
 				return true;
 			default:
 				if (ChatAllowedCharacters.isAllowedCharacter(character)) {
-					write(String.valueOf(character));
+					if (TextInput.isTypedText(keyCode)) {
+						write(String.valueOf(character));
+					}
 					return true;
 				} else {
 					return false;
@@ -186,6 +190,26 @@ public abstract class TextFieldWidgetAbstractMapping extends Widget {
 		if (isCursorVisible && cursor == text.length()) {
 			graphicsHolder.drawText("_", cursorX, textY, EDITABLE_TEXT_COLOR, true, GraphicsHolder.getDefaultLight());
 		}
+	}
+
+	/**
+	 * Letters that are pressed together with the control key have the character codes 1 to 26.
+	 *
+	 * @return the letter or 0 if the keys are not a shortcut
+	 */
+	private static char getShortcut(char character, boolean isControl, boolean isShift) {
+		// AltGr counts as control and alt on some systems and types a character
+		if (isShift || Keyboard.isKeyDown(Keyboard.KEY_LMENU) || Keyboard.isKeyDown(Keyboard.KEY_RMENU)) {
+			return 0;
+		} else if (character >= 1 && character <= 'z' - 'a' + 1) {
+			return (char) (character + 'a' - 1);
+		} else {
+			return isControl ? Character.toLowerCase(character) : 0;
+		}
+	}
+
+	boolean canType() {
+		return visible && active && isFocused2();
 	}
 
 	private void write(String newText) {

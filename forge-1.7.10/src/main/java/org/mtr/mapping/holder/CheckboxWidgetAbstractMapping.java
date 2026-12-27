@@ -9,8 +9,9 @@ public abstract class CheckboxWidgetAbstractMapping extends Widget {
 	private boolean checked;
 	private final boolean showMessage;
 
-	private static final int BOX_SIZE = 20;
-	private static final int TEXT_OFFSET = 24;
+	private static final int BOX_SIZE = 17;
+	private static final int TEXT_OFFSET = 21;
+	private static final int TEXT_COLOR = 0xFFE0E0E0;
 	private static final int BORDER_COLOR = 0xFFA0A0A0;
 	private static final int HIGHLIGHTED_BORDER_COLOR = 0xFFFFFFFF;
 	private static final int BACKGROUND_COLOR = 0xFF000000;
@@ -19,7 +20,7 @@ public abstract class CheckboxWidgetAbstractMapping extends Widget {
 	/**
 	 * The pixels of the check mark: x, y and height.
 	 */
-	private static final int[][] CHECK_MARK = {{4, 9, 3}, {5, 10, 3}, {6, 11, 3}, {7, 12, 3}, {8, 11, 3}, {9, 10, 3}, {10, 9, 3}, {11, 8, 3}, {12, 7, 3}, {13, 6, 3}, {14, 5, 3}};
+	private static final int[][] CHECK_MARK = {{3, 7, 3}, {4, 8, 3}, {5, 9, 3}, {6, 10, 3}, {7, 9, 3}, {8, 8, 3}, {9, 7, 3}, {10, 6, 3}, {11, 5, 3}, {12, 4, 3}, {13, 3, 3}};
 
 	public CheckboxWidgetAbstractMapping(int x, int y, int width, int height, Text message, boolean checked, boolean showMessage) {
 		super(x, y, width, height, message);
@@ -58,8 +59,8 @@ public abstract class CheckboxWidgetAbstractMapping extends Widget {
 	public void render(GraphicsHolder graphicsHolder, int mouseX, int mouseY, float delta) {
 		final GuiDrawing guiDrawing = new GuiDrawing(graphicsHolder);
 		guiDrawing.beginDrawingRectangle();
-		guiDrawing.drawRectangle(x, y, x + BOX_SIZE, y + height, isHovered() ? HIGHLIGHTED_BORDER_COLOR : BORDER_COLOR);
-		guiDrawing.drawRectangle(x + 1, y + 1, x + BOX_SIZE - 1, y + height - 1, BACKGROUND_COLOR);
+		guiDrawing.drawRectangle(x, y, x + BOX_SIZE, y + BOX_SIZE, isFocused2() ? HIGHLIGHTED_BORDER_COLOR : BORDER_COLOR);
+		guiDrawing.drawRectangle(x + 1, y + 1, x + BOX_SIZE - 1, y + BOX_SIZE - 1, BACKGROUND_COLOR);
 		if (checked) {
 			for (int i = 1; i >= 0; i--) {
 				for (final int[] column : CHECK_MARK) {
@@ -70,7 +71,7 @@ public abstract class CheckboxWidgetAbstractMapping extends Widget {
 		guiDrawing.finishDrawingRectangle();
 
 		if (showMessage) {
-			graphicsHolder.drawText(new MutableText(getMessage2().data), x + TEXT_OFFSET, y + (height - LABEL_HEIGHT) / 2, active ? LABEL_COLOR : DISABLED_LABEL_COLOR, true, GraphicsHolder.getDefaultLight());
+			graphicsHolder.drawText(new MutableText(getMessage2().data), x + TEXT_OFFSET, y + (height - LABEL_HEIGHT) / 2, TEXT_COLOR, true, GraphicsHolder.getDefaultLight());
 		}
 	}
 }

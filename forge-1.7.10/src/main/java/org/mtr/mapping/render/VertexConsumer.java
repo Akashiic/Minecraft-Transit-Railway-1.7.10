@@ -25,10 +25,11 @@ public final class VertexConsumer {
 	private static int vertexBufferId;
 	private static ByteBuffer lineBuffer = BufferUtils.createByteBuffer(0);
 	private static final int INITIAL_CAPACITY = 0x40000;
-	private static final int STRIDE = 28;
+	private static final int STRIDE = 32;
 	private static final int OFFSET_TEXTURE = 12;
 	private static final int OFFSET_COLOR = 20;
 	private static final int OFFSET_LIGHT = 24;
+	private static final int OFFSET_NORMAL = 28;
 	private static final int VERTICES_PER_QUAD = 4;
 	/**
 	 * Lines are moved this much closer to the camera so that they are not hidden by the surface that they are on.
@@ -68,6 +69,12 @@ public final class VertexConsumer {
 		buffer.putFloat(u).putFloat(v);
 		buffer.put((byte) (r * shade)).put((byte) (g * shade)).put((byte) (b * shade)).put((byte) a);
 		buffer.putShort((short) (light & 0xFFFF)).putShort((short) (light >> 16 & 0xFFFF));
+		// Only for shader packs, the shade is already part of the color
+		if (normal == null) {
+			buffer.put((byte) 0).put(Byte.MAX_VALUE).put((byte) 0).put((byte) 0);
+		} else {
+			buffer.put((byte) (normal.x * Byte.MAX_VALUE)).put((byte) (normal.y * Byte.MAX_VALUE)).put((byte) (normal.z * Byte.MAX_VALUE)).put((byte) 0);
+		}
 		vertexCount++;
 	}
 
@@ -103,6 +110,8 @@ public final class VertexConsumer {
 		GL11.glVertexPointer(3, GL11.GL_FLOAT, STRIDE, 0);
 		GL11.glEnableClientState(GL11.GL_COLOR_ARRAY);
 		GL11.glColorPointer(4, GL11.GL_UNSIGNED_BYTE, STRIDE, OFFSET_COLOR);
+		GL11.glEnableClientState(GL11.GL_NORMAL_ARRAY);
+		GL11.glNormalPointer(GL11.GL_BYTE, STRIDE, OFFSET_NORMAL);
 
 		if (renderLayer.type() != RenderLayerData.Type.LINES) {
 			GL11.glEnableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
@@ -121,9 +130,12 @@ public final class VertexConsumer {
 		if (isBeaconBeam) {
 			ShaderMod.beginBeaconBeam();
 		}
-		GL11.glDrawArrays(GL11.GL_QUADS, 0, vertexCount / VERTICES_PER_QUAD * VERTICES_PER_QUAD);
-		if (isBeaconBeam) {
-			ShaderMod.endBeaconBeam();
+		try {
+			GL11.glDrawArrays(GL11.GL_QUADS, 0, vertexCount / VERTICES_PER_QUAD * VERTICES_PER_QUAD);
+		} finally {
+			if (isBeaconBeam) {
+				ShaderMod.endBeaconBeam();
+			}
 		}
 
 		if (renderLayer.type().usesLightmap) {
@@ -132,6 +144,7 @@ public final class VertexConsumer {
 			OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
 		}
 		GL11.glDisableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
+		GL11.glDisableClientState(GL11.GL_NORMAL_ARRAY);
 		GL11.glDisableClientState(GL11.GL_COLOR_ARRAY);
 		GL11.glDisableClientState(GL11.GL_VERTEX_ARRAY);
 		DrawState.end();
