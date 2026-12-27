@@ -3,9 +3,12 @@ package org.mtr.mapping.mixin;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.entity.EntityLivingBase;
 import org.mtr.mapping.impl.NoGravityAccessor;
+import org.mtr.mod.solid.RideHooks;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Passengers do not fall between two updates of their position.
@@ -23,6 +26,24 @@ public abstract class EntityLivingBaseMixin implements NoGravityAccessor {
 	@ModifyExpressionValue(method = "moveEntityWithHeading", at = {@At(value = "CONSTANT", args = "doubleValue=0.08"), @At(value = "CONSTANT", args = "doubleValue=0.02")})
 	private double mtr$getGravity(double gravity) {
 		return mtr$noGravity ? 0 : gravity;
+	}
+
+	/**
+	 * The floor of a vehicle is not slippery, even if there is ice below it.
+	 */
+	@ModifyExpressionValue(method = "moveEntityWithHeading", at = @At(value = "FIELD", target = "Lnet/minecraft/block/Block;slipperiness:F"))
+	private float mtr$getSlipperiness(float slipperiness) {
+		return RideHooks.isRiding((EntityLivingBase) (Object) this) ? 0.6F : slipperiness;
+	}
+
+	/**
+	 * Ladders and vines at the same place as a vehicle cannot be climbed from the inside.
+	 */
+	@Inject(method = "isOnLadder", at = @At("HEAD"), cancellable = true)
+	private void mtr$ignoreLadder(CallbackInfoReturnable<Boolean> callbackInfoReturnable) {
+		if (RideHooks.isEnclosed((EntityLivingBase) (Object) this)) {
+			callbackInfoReturnable.setReturnValue(false);
+		}
 	}
 
 	@Override

@@ -7,6 +7,7 @@
 	"compatibilityLevel": "JAVA_8",
 	"mixins": [
 		"EntityLivingBaseMixin",
+		"EntityMixin",
 		"EntityPlayerMPMixin",
 		"MinecraftServerMixin",
 		"NetHandlerPlayServerMixin",
@@ -19,6 +20,8 @@
 		"core.VehicleSchemaAccessor"
 	],
 	"client": [
+		"EntityOtherPlayerMPMixin",
+		"EntityPlayerSPMixin",
 		"EntityRendererMixin",
 		"LoginSuccessAccessor",
 		"NetHandlerLoginClientMixin",

@@ -5,7 +5,6 @@ import org.mtr.mapping.holder.BlockPos;
 import org.mtr.mapping.holder.Entity;
 import org.mtr.mapping.holder.ItemStack;
 import org.mtr.mapping.holder.ServerWorld;
-import org.mtr.mapping.impl.PlayerIdentity;
 import org.mtr.mapping.tool.DummyClass;
 
 import java.util.ArrayList;
@@ -15,26 +14,9 @@ import java.util.UUID;
 public final class EntityHelper extends DummyClass {
 
 	/**
-	 * Players that are not rendered at their usual position because they are rendered inside of a vehicle.
+	 * Only here because upstream fills it. Passengers are drawn by Minecraft at their real position, see {@code org.mtr.mod.solid}.
 	 */
 	public static final List<UUID> HIDDEN_PLAYERS = new ArrayList<>();
-
-	/**
-	 * Newer versions move hidden players down by this distance. The code that renders passengers relies on that.
-	 */
-	static final int HIDDEN_PLAYER_OFFSET = 1000;
-	static boolean isRenderingHiddenPlayer;
-
-	public static boolean isHidden(net.minecraft.entity.Entity entity) {
-		return !HIDDEN_PLAYERS.isEmpty() && HIDDEN_PLAYERS.contains(PlayerIdentity.getUuid(entity));
-	}
-
-	/**
-	 * @return whether Minecraft should skip this player
-	 */
-	public static boolean shouldCancelRendering(net.minecraft.entity.Entity entity) {
-		return !isRenderingHiddenPlayer && isHidden(entity);
-	}
 
 	public static float getPitch(Entity entity) {
 		return entity.data.rotationPitch;

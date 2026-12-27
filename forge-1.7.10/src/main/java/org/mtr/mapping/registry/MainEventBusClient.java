@@ -8,14 +8,12 @@ import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.client.resources.IResourceManager;
 import net.minecraft.client.resources.IResourceManagerReloadListener;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
-import net.minecraftforge.client.event.RenderPlayerEvent;
 import net.minecraftforge.client.event.sound.SoundSetupEvent;
 import net.minecraftforge.event.world.ChunkEvent;
 import org.mtr.mapping.holder.ClientWorld;
 import org.mtr.mapping.holder.MinecraftClient;
 import org.mtr.mapping.holder.SoundManager;
 import org.mtr.mapping.holder.WorldChunk;
-import org.mtr.mapping.mapper.EntityHelper;
 import org.mtr.mapping.mapper.GraphicsHolder;
 import org.mtr.mapping.render.FrameTimer;
 import org.mtr.mapping.render.SoundDistances;
@@ -129,13 +127,6 @@ public final class MainEventBusClient implements IResourceManagerReloadListener 
 	public void guiRendering(RenderGameOverlayEvent.Post event) {
 		if (event.type == RenderGameOverlayEvent.ElementType.ALL) {
 			GraphicsHolder.createForGui(guiRenderingConsumers);
-		}
-	}
-
-	@SubscribeEvent
-	public void renderPlayer(RenderPlayerEvent.Pre event) {
-		if (EntityHelper.shouldCancelRendering(event.entityPlayer)) {
-			event.setCanceled(true);
 		}
 	}
 

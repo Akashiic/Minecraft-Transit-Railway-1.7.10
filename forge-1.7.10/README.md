@@ -48,6 +48,17 @@ Mixins have to work next to those of other mods. Do not use `@ModifyConstant`, `
 
 A block in 1.7.10 only has 16 metadata values, so a block with more states is registered as several blocks. Only the first of them has an item.
 
+### Solid Vehicles
+
+`org.mtr.mod.solid` lets players walk inside and on top of vehicles.
+
+- `CarShapeBuilder` finds the floor, walls, ceiling, doors and furniture of each car from its model. The shape is made of boxes relative to the car.
+- `SolidVehicles` moves all vehicles once at the start of each frame. Everything that needs the position of a vehicle in that frame (rendering, camera, player) gets the same one.
+- `PlayerRide` stores where the player is relative to the car. Minecraft still calculates the movement with its usual speed; only the collision of the resulting movement is done against the boxes of the car. Every frame, the player is placed at that position again, so they cannot shake.
+- `PassengerPositions` does the same for other players with the positions from `PacketPassengerPosition`.
+
+Minecraft draws all players itself at their real position. Mods that replace the player model, such as Yes Steve Model, ignore other positions.
+
 ## Block IDs
 
 Because of this, the 194 blocks of the mod use 625 of the 4096 block IDs of vanilla. Large modpacks need EndlessIDs, which raises the limit. It was tested with all blocks of the mod above ID 4095 in the development client: placing, saving, reloading, block data in items and break particles. NotEnoughIDs was not tested.
@@ -64,6 +75,9 @@ Because of this, the 194 blocks of the mod use 625 of the 4096 block IDs of vani
 - A cable car route that repeats indefinitely stops sending out cabins when they fill the loop. Upstream adds one every eight seconds forever.
 - The server checks if a player is allowed to change the railway. In adventure mode, this needs a brush, a dashboard, a lift refresher or a rail tool in the hand, and nothing can be deleted.
 - The server ignores packets from players that are larger than about 16 MB.
+- Vehicles and lifts are solid. Players walk inside them, on their roofs and through their gangways with the usual speed, jumps and sneaking, and doors, walls and seats stop them. Upstream moves passengers itself, with a fixed speed and without jumping.
+- Because sneaking works in vehicles, Shift and Space have to be held together to leave a vehicle between stations.
+- Only players are carried by vehicles, not items or mobs. Seats below a handrail are solid up to the ceiling.
 - The client and the server need the same build of the mod, because the port compresses its own packets.
 
 Shader packs work with [Angelica](https://github.com/GTNewHorizons/Angelica), which is optional. The option to disable shadows needs it.

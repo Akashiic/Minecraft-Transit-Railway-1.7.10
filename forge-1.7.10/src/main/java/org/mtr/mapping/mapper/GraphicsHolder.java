@@ -252,12 +252,7 @@ public final class GraphicsHolder extends DummyClass {
 			DrawState.pushMatrix();
 			matrixStack.applyToOpenGL();
 			// The position of players is at their eyes in this version
-			EntityHelper.isRenderingHiddenPlayer = true;
-			try {
-				RenderManager.instance.renderEntityWithPosYaw(entity.data, x, y + entity.data.yOffset - (EntityHelper.isHidden(entity.data) ? EntityHelper.HIDDEN_PLAYER_OFFSET : 0), z, yaw, tickDelta);
-			} finally {
-				EntityHelper.isRenderingHiddenPlayer = false;
-			}
+			RenderManager.instance.renderEntityWithPosYaw(entity.data, x, y + entity.data.yOffset, z, yaw, tickDelta);
 			DrawState.popMatrix();
 			DrawState.end();
 		}
