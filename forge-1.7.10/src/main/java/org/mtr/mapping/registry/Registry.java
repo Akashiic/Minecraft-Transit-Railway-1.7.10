@@ -33,8 +33,10 @@ import org.mtr.mapping.impl.ItemImplementation;
 import org.mtr.mapping.impl.ItemSettingsData;
 import org.mtr.mapping.impl.MainThreadQueue;
 import org.mtr.mapping.impl.PacketActionBarMessage;
+import org.mtr.mapping.impl.PacketAssembler;
 import org.mtr.mapping.impl.PacketCompression;
 import org.mtr.mapping.impl.PacketNoGravity;
+import org.mtr.mapping.impl.SequentialScheduler;
 import org.mtr.mapping.mapper.BlockEntityExtension;
 import org.mtr.mapping.mapper.BlockItemExtension;
 import org.mtr.mapping.mapper.EntityExtension;
@@ -50,6 +52,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
+import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -66,6 +69,7 @@ public final class Registry extends DummyClass {
 	private final MainEventBus mainEventBus = new MainEventBus();
 	final Map<String, Function<PacketBufferReceiver, ? extends PacketHandler>> packets = new HashMap<>();
 	public final EventRegistry eventRegistry = new EventRegistry(mainEventBus);
+	private BiPredicate<PacketHandler, ServerPlayerEntity> serverPacketFilter = (packetHandler, serverPlayerEntity) -> true;
 	private final List<Runnable> blocksToRegister = new ArrayList<>();
 	private final List<Runnable> itemsToRegister = new ArrayList<>();
 	private final List<Runnable> commandsToRegister = new ArrayList<>();
@@ -77,9 +81,17 @@ public final class Registry extends DummyClass {
 	private static final Map<Identifier, BlockAbstractMapping> BLOCKS = new LinkedHashMap<>();
 	private static final Map<Identifier, net.minecraft.item.Item> ITEMS = new LinkedHashMap<>();
 	/**
-	 * {@link PacketBufferReceiver} keeps incomplete packets in one map, but the client and the integrated server receive packets on different threads.
+	 * {@link PacketBufferReceiver} keeps packets in one map while it reads them, but the client and the integrated server receive packets on different threads.
 	 */
 	private static final Object RECEIVE_LOCK = new Object();
+	/**
+	 * About 16 MB, players only send single stations, routes and depots.
+	 */
+	private static final int MAX_PARTS_FROM_CLIENT = 512;
+	/**
+	 * Only against wrong data, the server is trusted.
+	 */
+	static final int MAX_PARTS_FROM_SERVER = 0x10000;
 
 	public Registry() {
 		instance = this;
@@ -185,9 +197,16 @@ public final class Registry extends DummyClass {
 		packets.put(classObject.getName(), getInstance);
 	}
 
+	/**
+	 * @param serverPacketFilter called on the server thread before a packet from a player is handled, returns if the player is allowed to do that
+	 */
+	public void setServerPacketFilter(BiPredicate<PacketHandler, ServerPlayerEntity> serverPacketFilter) {
+		this.serverPacketFilter = serverPacketFilter;
+	}
+
 	public <T extends PacketHandler> void sendPacketToClient(ServerPlayerEntity serverPlayerEntity, T data) {
 		if (channel != null && serverPlayerEntity.data.playerNetServerHandler != null) {
-			createPacket(data).send(byteBuf -> channel.sendTo(wrapPacket(byteBuf, serverPlayerEntity.data.playerNetServerHandler.netManager), serverPlayerEntity.data), MainThreadQueue::executeOnServer);
+			createPacket(data).send(byteBuf -> channel.sendTo(wrapPacket(byteBuf, serverPlayerEntity.data.playerNetServerHandler.netManager), serverPlayerEntity.data), new SequentialScheduler(MainThreadQueue::executeOnServer));
 		}
 	}
 
@@ -197,20 +216,51 @@ public final class Registry extends DummyClass {
 	@SubscribeEvent
 	public void receivePacketFromClient(FMLNetworkEvent.ServerCustomPacketEvent event) {
 		final EntityPlayerMP player = ((NetHandlerPlayServer) event.handler).playerEntity;
-		receivePacket(event.packet.payload(), packetHandler -> packetHandler.runServer(new MinecraftServer(player.mcServer), new ServerPlayerEntity(player)), MainThreadQueue::executeOnServer);
+		receivePacket(event.manager, MAX_PARTS_FROM_CLIENT, event.packet.payload(), packetHandler -> {
+			final ServerPlayerEntity serverPlayerEntity = new ServerPlayerEntity(player);
+			if (serverPacketFilter.test(packetHandler, serverPlayerEntity)) {
+				packetHandler.runServer(new MinecraftServer(player.mcServer), serverPlayerEntity);
+			} else if (PacketAssembler.get(event.manager, MAX_PARTS_FROM_CLIENT).shouldLogProblem()) {
+				logInfo(String.format("%s is not allowed to use %s", player.getCommandSenderName(), packetHandler.getClass().getSimpleName()));
+			}
+		}, MainThreadQueue::executeOnServer);
 	}
 
-	void receivePacket(ByteBuf byteBuf, Consumer<PacketHandler> consumer, Consumer<Runnable> scheduler) {
-		PacketBufferReceiver.receive(PacketCompression.decompress(byteBuf), packetBufferReceiver -> {
+	void receivePacket(NetworkManager networkManager, int maxParts, ByteBuf byteBuf, Consumer<PacketHandler> consumer, Consumer<Runnable> scheduler) {
+		final PacketAssembler packetAssembler = PacketAssembler.get(networkManager, maxParts);
+		final ByteBuf completeByteBuf;
+		try {
+			completeByteBuf = packetAssembler.receive(PacketCompression.decompress(byteBuf));
+		} catch (IllegalArgumentException e) {
+			if (packetAssembler.shouldLogProblem()) {
+				logInfo(String.format("Ignoring a packet from %s: %s", networkManager.getSocketAddress(), e.getMessage()));
+			}
+			return;
+		}
+
+		if (completeByteBuf != null) {
+			PacketBufferReceiver.receive(completeByteBuf, packetBufferReceiver -> handlePacket(packetBufferReceiver, packetAssembler, consumer), runnable -> scheduler.accept(() -> {
+				synchronized (RECEIVE_LOCK) {
+					runnable.run();
+				}
+			}));
+		}
+	}
+
+	/**
+	 * An exception must not leave this method, otherwise {@link PacketBufferReceiver} would keep the packet forever.
+	 */
+	private void handlePacket(PacketBufferReceiver packetBufferReceiver, PacketAssembler packetAssembler, Consumer<PacketHandler> consumer) {
+		try {
 			final Function<PacketBufferReceiver, ? extends PacketHandler> getPacketInstance = packets.get(packetBufferReceiver.readString());
 			if (getPacketInstance != null) {
 				consumer.accept(getPacketInstance.apply(packetBufferReceiver));
 			}
-		}, runnable -> scheduler.accept(() -> {
-			synchronized (RECEIVE_LOCK) {
-				runnable.run();
+		} catch (Exception e) {
+			if (packetAssembler.shouldLogProblem()) {
+				logException(e);
 			}
-		}));
+		}
 	}
 
 	static PacketBufferSender createPacket(PacketHandler data) {

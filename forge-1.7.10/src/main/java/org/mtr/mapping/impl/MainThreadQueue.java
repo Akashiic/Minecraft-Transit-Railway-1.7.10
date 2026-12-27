@@ -17,11 +17,11 @@ public final class MainThreadQueue {
 	}
 
 	/**
-	 * Runs immediately if called from the server thread.
+	 * Runs immediately if called from the server thread. Exceptions are only logged, as in newer versions.
 	 */
 	public static void executeOnServer(Runnable runnable) {
 		if (Thread.currentThread() == serverThread) {
-			runnable.run();
+			run(runnable);
 		} else {
 			TASKS.add(runnable);
 		}
