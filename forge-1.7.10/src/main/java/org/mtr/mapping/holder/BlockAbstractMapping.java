@@ -488,6 +488,15 @@ public abstract class BlockAbstractMapping extends net.minecraft.block.Block imp
 		return primaryBlock instanceof BlockWithEntity blockWithEntity ? blockWithEntity.createBlockEntity(new BlockPos(0, 0, 0), new BlockState(StateData.get(this, metadata))) : null;
 	}
 
+	/**
+	 * The blocks of the mod can be mined by hand at full speed. The blocks have the material of anvils or iron, so the normal calculation would treat them as needing a pickaxe.
+	 */
+	@Override
+	public float getPlayerRelativeBlockHardness(EntityPlayer player, net.minecraft.world.World world, int x, int y, int z) {
+		final float hardness = getBlockHardness(world, x, y, z);
+		return hardness < 0 ? 0 : player.getBreakSpeed(this, false, world.getBlockMetadata(x, y, z), x, y, z) / hardness / 30;
+	}
+
 	@Override
 	public final boolean canHarvestBlock(EntityPlayer player, int metadata) {
 		return true;
