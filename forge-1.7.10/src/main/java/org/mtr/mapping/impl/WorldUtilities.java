@@ -25,7 +25,7 @@ import java.util.UUID;
 public final class WorldUtilities {
 
 	/**
-	 * Greater than 0 while a block is being set by {@link #setState}. Only used by the server thread.
+	 * Greater than 0 while a block is being set by {@link #setState} or neighbors are being notified by {@link #notifyNeighbors}. Only used by the server thread.
 	 */
 	private static int settingState = 0;
 
@@ -72,6 +72,23 @@ public final class WorldUtilities {
 		}
 
 		return changed;
+	}
+
+	/**
+	 * Sends neighbor updates without letting any block adapt its state, which is what {@code World.updateNeighbors} does in newer versions.
+	 * The mod calls it while a multi-block structure is only partly placed, so adapting at that moment would remove the placed parts.
+	 */
+	public static void notifyNeighbors(World world, IntPosition position, Block block) {
+		if (world.isRemote) {
+			world.notifyBlocksOfNeighborChange(position.x(), position.y(), position.z(), block);
+		} else {
+			settingState++;
+			try {
+				world.notifyBlocksOfNeighborChange(position.x(), position.y(), position.z(), block);
+			} finally {
+				settingState--;
+			}
+		}
 	}
 
 	/**

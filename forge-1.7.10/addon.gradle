@@ -78,6 +78,16 @@ sourceSets.main {
 
 tasks.named("processResources") {
 	from(new File(mtrRoot, "fabric/src/main/loot_table_templates")) { into "loot_tables" }
+	from(new File(mtrRoot, "LICENSE")) {
+		into "META-INF/licenses"
+		rename { "Minecraft-Transit-Railway-MIT.txt" }
+	}
+}
+
+// These packages are also used by other mods, so they are moved next to the other libraries to avoid clashes
+tasks.named("shadowJar") {
+	relocate "com.logisticscraft", "org.mtr.libraries.com.logisticscraft"
+	relocate "de.javagl", "org.mtr.libraries.de.javagl"
 }
 
 tasks.withType(JavaCompile).configureEach {

@@ -27,6 +27,9 @@ public abstract class Widget {
 	protected static final int LABEL_COLOR = 0xFFFFFFFF;
 	protected static final int DISABLED_LABEL_COLOR = 0xFFA0A0A0;
 	protected static final int LABEL_HEIGHT = 8;
+	private static final int LABEL_MARGIN = 2;
+	private static final double SCROLL_SECONDS_PER_PIXEL = 0.5;
+	private static final double MIN_SCROLL_SECONDS = 3;
 	private static final Identifier WIDGETS_TEXTURE = new Identifier("textures/gui/widgets.png");
 	private static final int TEXTURE_SIZE = 256;
 	private static final int BUTTON_TEXTURE_WIDTH = 200;
@@ -185,8 +188,24 @@ public abstract class Widget {
 		this.y = y;
 	}
 
+	/**
+	 * Same as newer versions, text that does not fit scrolls back and forth inside the widget.
+	 */
 	protected final void drawMessage(GraphicsHolder graphicsHolder) {
-		graphicsHolder.drawText(new org.mtr.mapping.holder.MutableText(message.data), x + (width - GraphicsHolder.getTextWidth(new org.mtr.mapping.holder.MutableText(message.data))) / 2, y + (height - LABEL_HEIGHT) / 2, active ? LABEL_COLOR : DISABLED_LABEL_COLOR, true, GraphicsHolder.getDefaultLight());
+		final org.mtr.mapping.holder.MutableText text = new org.mtr.mapping.holder.MutableText(message.data);
+		final int color = active ? LABEL_COLOR : DISABLED_LABEL_COLOR;
+		final int textWidth = GraphicsHolder.getTextWidth(text);
+		final int textY = y + (height - LABEL_HEIGHT) / 2;
+		final int hiddenWidth = textWidth - (width - LABEL_MARGIN * 2);
+
+		if (hiddenWidth > 0) {
+			final double seconds = System.nanoTime() / 1E9;
+			final double duration = Math.max(hiddenWidth * SCROLL_SECONDS_PER_PIXEL, MIN_SCROLL_SECONDS);
+			final double progress = Math.sin(Math.PI / 2 * Math.cos(Math.PI * 2 * seconds / duration)) / 2 + 0.5;
+			graphicsHolder.drawTextInside(text, x + LABEL_MARGIN - (int) (progress * hiddenWidth), textY, color, x + LABEL_MARGIN, y, x + width - LABEL_MARGIN, y + height);
+		} else {
+			graphicsHolder.drawText(text, x + (width - textWidth) / 2, textY, color, true, GraphicsHolder.getDefaultLight());
+		}
 	}
 
 	/**

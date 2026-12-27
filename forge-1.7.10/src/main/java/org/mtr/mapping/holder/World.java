@@ -3,6 +3,7 @@ package org.mtr.mapping.holder;
 import net.minecraft.block.material.Material;
 import net.minecraft.init.Blocks;
 import net.minecraft.tileentity.TileEntity;
+import org.mtr.mapping.impl.IntPosition;
 import org.mtr.mapping.impl.RawId;
 import org.mtr.mapping.impl.WorldUtilities;
 import org.mtr.mapping.tool.HolderBase;
@@ -95,7 +96,7 @@ public final class World extends HolderBase<net.minecraft.world.World> {
 	}
 
 	public void updateNeighbors(BlockPos pos, Block block) {
-		data.notifyBlocksOfNeighborChange(pos.getX(), pos.getY(), pos.getZ(), block.data);
+		WorldUtilities.notifyNeighbors(data, new IntPosition(pos.getX(), pos.getY(), pos.getZ()), block.data);
 	}
 
 	@Override

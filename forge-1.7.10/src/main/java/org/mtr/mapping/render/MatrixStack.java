@@ -64,7 +64,7 @@ public final class MatrixStack {
 	}
 
 	/**
-	 * For everything that is still drawn by Minecraft itself.
+	 * For everything that is still drawn by Minecraft itself, and for shapes on the screen.
 	 */
 	public void applyToOpenGL() {
 		applyToOpenGL(peek().pose);

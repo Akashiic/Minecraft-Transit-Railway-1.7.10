@@ -35,10 +35,10 @@ public final class TextRenderer {
 			final TrueTypeFont trueTypeFont = style.font() == null ? null : TrueTypeFont.get(style.font());
 			if (trueTypeFont == null) {
 				final String text = style.withColor(null).getFormattingCodes() + segment.text();
-				GL11.glPushMatrix();
+				DrawState.pushMatrix();
 				GL11.glTranslatef(currentX, y, 0);
 				fontRenderer.drawString(text, 0, 0, segmentColor, shadow);
-				GL11.glPopMatrix();
+				DrawState.popMatrix();
 				currentX += fontRenderer.getStringWidth(text);
 			} else {
 				currentX = trueTypeFont.draw(segment.text(), style, currentX, y, segmentColor, shadow);

@@ -43,6 +43,10 @@ public final class SoundDistances {
 	}
 
 	private static void read(ResourceLocation soundId, JsonElement soundElement) {
+		if (soundElement.isJsonObject() && soundElement.getAsJsonObject().has("replace") && soundElement.getAsJsonObject().get("replace").getAsBoolean()) {
+			// The sounds of the resource packs below this one are not used
+			DISTANCES.remove(soundId);
+		}
 		final JsonElement soundsElement = soundElement.isJsonObject() ? soundElement.getAsJsonObject().get("sounds") : null;
 		if (soundsElement != null && soundsElement.isJsonArray()) {
 			for (final JsonElement element : soundsElement.getAsJsonArray()) {

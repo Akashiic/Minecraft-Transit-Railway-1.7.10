@@ -56,6 +56,7 @@ Because of this, the 194 blocks of the mod use 625 of the 4096 block IDs of vani
 
 - Blocks cannot be waterlogged. A block that is placed into a water source gives the water back when it is removed, but water does not show inside it or flow out of it.
 - Vanilla textures and items that do not exist in 1.7.10 are replaced by the closest ones. This also applies to the ingredients of recipes.
+- The recipes that dye eight blocks to make station color blocks take priority over recipes of other mods with the same shape, such as the wool dyeing of Et Futurum.
 - The text-to-speech option uses the speech program of the operating system because the game has no narrator. On Linux, one of `spd-say` (Speech Dispatcher), `espeak-ng` or `espeak` has to be installed.
 - The slope of an escalator is up to 1/16 of a block lower for collisions, because the step height of players is smaller.
 - A dimension that another mod creates while the server is running needs a server restart before railways can be used there. A warning is logged.
