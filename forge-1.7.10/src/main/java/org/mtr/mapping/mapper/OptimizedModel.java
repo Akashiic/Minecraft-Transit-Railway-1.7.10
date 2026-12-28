@@ -58,6 +58,10 @@ public final class OptimizedModel extends DummyClass {
 		rawMeshes.computeIfAbsent(rawMesh.materialProperties, RawMesh::new).append(rawMesh);
 	}
 
+	private static void iterate(RawMesh rawMesh, VertexConsumer vertexConsumer) {
+		rawMesh.vertices.forEach(vertex -> vertexConsumer.accept(vertex.position.x, vertex.position.y, vertex.position.z));
+	}
+
 	public void close() {
 		uploadedMeshes.forEach(UploadedMesh::close);
 	}
@@ -84,6 +88,13 @@ public final class OptimizedModel extends DummyClass {
 				vertex.v = v;
 				rawMesh.addVertex(vertex);
 			});
+		}
+
+		/**
+		 * Every cube has 24 vertices, in the order they were added.
+		 */
+		public void iterateVertices(VertexConsumer vertexConsumer) {
+			iterate(rawMesh, vertexConsumer);
 		}
 	}
 
@@ -152,6 +163,13 @@ public final class OptimizedModel extends DummyClass {
 			rawMeshes.forEach(rawMesh -> rawMesh.applyMirror(x, y, z));
 		}
 
+		/**
+		 * All vertices after {@link #addTransformation}.
+		 */
+		public void iterateVertices(VertexConsumer vertexConsumer) {
+			transformedMeshes.forEach(rawMesh -> iterate(rawMesh, vertexConsumer));
+		}
+
 		public float getMinX() {
 			return bounds[0];
 		}
@@ -175,6 +193,11 @@ public final class OptimizedModel extends DummyClass {
 		public float getMaxZ() {
 			return bounds[5];
 		}
+	}
+
+	@FunctionalInterface
+	public interface VertexConsumer {
+		void accept(float x, float y, float z);
 	}
 
 	public enum ShaderType {

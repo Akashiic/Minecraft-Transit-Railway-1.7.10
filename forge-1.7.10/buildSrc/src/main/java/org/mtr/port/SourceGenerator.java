@@ -34,10 +34,15 @@ public final class SourceGenerator {
 			"org/mtr/mod/InitClient.java",
 			"org/mtr/mod/block/BlockEscalatorBase.java",
 			"org/mtr/mod/client/MinecraftClientData.java",
-			"org/mtr/mod/client/VehicleRidingMovement.java",
 			"org/mtr/mod/data/ArrivalsCacheServer.java",
+			"org/mtr/mod/data/VehicleExtension.java",
 			"org/mtr/mod/packet/PacketAddBalance.java",
-			"org/mtr/mod/packet/PacketForwardClientRequest.java"
+			"org/mtr/mod/packet/PacketForwardClientRequest.java",
+			"org/mtr/mod/render/MainRenderer.java",
+			"org/mtr/mod/render/RenderLifts.java",
+			"org/mtr/mod/render/RenderVehicles.java",
+			"org/mtr/mod/resource/OptimizedModelWrapper.java",
+			"org/mtr/mod/resource/VehicleResource.java"
 	);
 
 	private final Path mtrRoot;
@@ -68,7 +73,8 @@ public final class SourceGenerator {
 		patchInit(mtrRoot, javaOutput);
 		patchEscalator(mtrRoot, javaOutput);
 		patchClientReset(mtrRoot, javaOutput);
-		patchRiding(mtrRoot, javaOutput);
+		patchSolidVehicles(mtrRoot, javaOutput);
+		patchVehicleShapes(mtrRoot, javaOutput);
 		patchArrivals(mtrRoot, javaOutput);
 		patchPackets(mtrRoot, javaOutput);
 	}
@@ -135,6 +141,9 @@ public final class SourceGenerator {
 				\t\t\t}
 				\t\t});""");
 		content = replace(content, "\t\t\tif (main != null) {\n\t\t\t\tif (!Config.getServer().getUseThreadedSimulation()) {\n", "\t\t\tif (main != null) {\n\t\t\t\torg.mtr.mod.data.SimulationPlayers.checkDimensions(main);\n\t\t\t\tif (!Config.getServer().getUseThreadedSimulation()) {\n");
+		// The position of a passenger in their car. Solid vehicles hold players, so there still is gravity.
+		content = replace(content, "\t\tREGISTRY.registerPacket(PacketAddBalance.class, PacketAddBalance::new);\n", "\t\tREGISTRY.registerPacket(PacketAddBalance.class, PacketAddBalance::new);\n\t\tREGISTRY.registerPacket(PacketPassengerPosition.class, PacketPassengerPosition::new);\n");
+		content = replace(content, "\t\tserverPlayerEntity.setNoGravity(isRiding);\n", "\t\tserverPlayerEntity.setNoGravity(false);\n");
 		write(javaOutput.resolve("mod/Init.java"), content);
 	}
 
@@ -183,13 +192,96 @@ public final class SourceGenerator {
 	}
 
 	/**
-	 * The condition was checked after the value had changed, so the server only knew about a new passenger after they moved inside the vehicle.
+	 * Vehicles are solid, see {@code org.mtr.mod.solid}. They have to be moved before the player, so this no longer happens while they are drawn.
 	 */
-	private static void patchRiding(Path mtrRoot, Path javaOutput) throws IOException {
-		String content = read(mtrRoot.resolve("fabric/src/main/java/org/mtr/mod/client/VehicleRidingMovement.java"));
-		content = replace(content, "\t\t\t\t\tridingDepotId = depotId;\n", "\t\t\t\t\tfinal boolean isNewPassenger = ridingVehicleId == 0;\n\t\t\t\t\tridingDepotId = depotId;\n");
-		content = replace(content, "\t\t\t\t\tif (ridingVehicleId == 0) {\n\t\t\t\t\t\tsendUpdate(false);\n", "\t\t\t\t\tif (isNewPassenger) {\n\t\t\t\t\t\tsendUpdate(false);\n");
-		write(javaOutput.resolve("mod/client/VehicleRidingMovement.java"), content);
+	private static void patchSolidVehicles(Path mtrRoot, Path javaOutput) throws IOException {
+		String content = read(mtrRoot.resolve("fabric/src/main/java/org/mtr/mod/data/VehicleExtension.java"));
+		// All cars have to be at the same position until the next frame
+		content = replace(content, "getSmoothedVehicleCarsAndPositions(long millisElapsed) {\n\t\tfinal double oldRailProgress = railProgress;\n\t\trailProgress = persistentVehicleData.getSmoothedRailProgress(railProgress, persistentVehicleData.getDoorValue() > 0 ? 0 : millisElapsed * (speed == 0 ? Integer.MAX_VALUE : speed / 10));\n", """
+				getSmoothedVehicleCarsAndPositions(long millisElapsed) {
+				\t\tif (cachedVehicleCarsAndPositions != null && cachedFrame == org.mtr.mod.solid.FrameClock.getFrame()) {
+				\t\t\treturn cachedVehicleCarsAndPositions;
+				\t\t}
+				\t\tfinal double oldRailProgress = railProgress;
+				\t\trailProgress = persistentVehicleData.getSmoothedRailProgress(railProgress, 0) + speed * org.mtr.mod.solid.FrameClock.getRemainingMillis();
+				""");
+		content = replace(content, "\t\trailProgress = oldRailProgress;\n\t\treturn vehicleCarsAndPositions;\n\t}\n", """
+				\t\trailProgress = oldRailProgress;
+				\t\tcachedVehicleCarsAndPositions = vehicleCarsAndPositions;
+				\t\tcachedFrame = org.mtr.mod.solid.FrameClock.getFrame();
+				\t\treturn vehicleCarsAndPositions;
+				\t}
+
+				\tpublic void smoothRailProgress(long millisElapsed) {
+				\t\tpersistentVehicleData.getSmoothedRailProgress(railProgress, persistentVehicleData.getDoorValue() > 0 ? 0 : millisElapsed * (speed == 0 ? Integer.MAX_VALUE : speed / 10));
+				\t}
+				""");
+		content = replace(content, "\tprivate double oldSpeed;\n", "\tprivate double oldSpeed;\n\t@Nullable\n\tprivate ObjectArrayList<ObjectObjectImmutablePair<VehicleCar, ObjectArrayList<ObjectObjectImmutablePair<Vector, Vector>>>> cachedVehicleCarsAndPositions;\n\tprivate int cachedFrame;\n");
+		write(javaOutput.resolve("mod/data/VehicleExtension.java"), content);
+
+		content = read(mtrRoot.resolve("fabric/src/main/java/org/mtr/mod/render/MainRenderer.java"));
+		content = replace(content, "\t\t\tmillisElapsed = getMillisElapsed();\n", "\t\t\tmillisElapsed = org.mtr.mod.solid.FrameClock.getMillisElapsed();\n");
+		content = remove(content, "\t\t\tMinecraftClientData.getInstance().blockedRailIds.clear();\n", "\t\t\tWORKER_THREAD.start();\n");
+		content = remove(content, "\tprivate static long getMillisElapsed() {\n", "\n}\n");
+		content = replace(content, "\tprivate static long lastRenderedMillis;\n", "");
+		write(javaOutput.resolve("mod/render/MainRenderer.java"), content);
+
+		content = read(mtrRoot.resolve("fabric/src/main/java/org/mtr/mod/render/RenderVehicles.java"));
+		content = replace(content, "\t\t\t\t\t\t\tif (ridingCarNumber == carNumber && offsetVector != null) {\n\t\t\t\t\t\t\t\tdoorHoldingPlayerOffsetPositions.add(offsetVector);\n", "\t\t\t\t\t\t\tfinal Vector3d positionInCar = VehicleRidingMovement.getPositionInCar(vehicle.getId(), carNumber);\n\t\t\t\t\t\t\tif (positionInCar != null) {\n\t\t\t\t\t\t\t\tdoorHoldingPlayerOffsetPositions.add(positionInCar);\n");
+		content = replace(content, "doorHoldingPlayerOffset == offsetVector", "doorHoldingPlayerOffset == positionInCar");
+		// Minecraft draws all passengers because they are where the vehicle is
+		content = remove(content, "\t\t\t\t\t\t// Render the current riding player\n", "\t\t\t\t\t\tif (canRide) {\n\t\t\t\t\t\t\t// Main logic for player movement inside the car\n");
+		write(javaOutput.resolve("mod/render/RenderVehicles.java"), content);
+
+		content = read(mtrRoot.resolve("fabric/src/main/java/org/mtr/mod/render/RenderLifts.java"));
+		content = replace(content, "\tprivate static PositionAndRotation getLiftPositionAndRotation(", "\tpublic static PositionAndRotation getLiftPositionAndRotation(");
+		write(javaOutput.resolve("mod/render/RenderLifts.java"), content);
+	}
+
+	/**
+	 * Finds the walls of a vehicle as soon as its model has been loaded.
+	 */
+	private static void patchVehicleShapes(Path mtrRoot, Path javaOutput) throws IOException {
+		String content = read(mtrRoot.resolve("fabric/src/main/java/org/mtr/mod/resource/VehicleResource.java"));
+		content = replace(content, "modelPropertiesPart.mapDoors(doorways)), force);\n", """
+				modelPropertiesPart.mapDoors(doorways)), force);
+				\t\t\t\tif (!solidShapes.contains(carNumber, totalCars)) {
+				\t\t\t\t\tsolidShapes.create(
+				\t\t\t\t\t\t\tcarNumber, totalCars, floors, doorways,
+				\t\t\t\t\t\t\tjava.util.stream.Stream.of(PartCondition.NORMAL, PartCondition.DOORS_CLOSED).map(materialGroupsModel::get).filter(java.util.Objects::nonNull).flatMap(ObjectArrayList::stream).map(materialGroup -> materialGroup.materialGroup).filter(java.util.Objects::nonNull),
+				\t\t\t\t\t\t\tjava.util.stream.Stream.of(PartCondition.NORMAL, PartCondition.DOORS_CLOSED).map(objModelsModel::get).filter(java.util.Objects::nonNull).flatMap(ObjectArrayList::stream).map(objModel -> objModel.objModel).filter(java.util.Objects::nonNull),
+				\t\t\t\t\t\t\thasGangway1, hasGangway2, width, length, id
+				\t\t\t\t\t);
+				\t\t\t\t}
+				""");
+		content = replace(content, "\tpublic void queue(StoredMatrixTransformations storedMatrixTransformations, VehicleExtension vehicle, int carNumber, int totalCars, int light, boolean noOpenDoorways) {\n", """
+				\t/**
+				\t * @param wait whether to load the model now if needed
+				\t */
+				\t@Nullable
+				\tpublic org.mtr.mod.solid.CarShape getSolidShape(int carNumber, int totalCars, boolean wait) {
+				\t\tfinal int newCarNumber = extraModelsSupplier == null ? 0 : carNumber;
+				\t\tfinal int newTotalCars = extraModelsSupplier == null ? 0 : totalCars;
+				\t\tif (!solidShapes.contains(newCarNumber, newTotalCars)) {
+				\t\t\tgetCachedVehicleResource(carNumber, totalCars, wait);
+				\t\t\tif (wait && !solidShapes.contains(newCarNumber, newTotalCars)) {
+				\t\t\t\tgetAllModels(newCarNumber, newTotalCars).forEach(vehicleModel -> vehicleModel.cachedModel.getData(true));
+				\t\t\t\tbogie1Models.forEach(vehicleModel -> vehicleModel.cachedModel.getData(true));
+				\t\t\t\tbogie2Models.forEach(vehicleModel -> vehicleModel.cachedModel.getData(true));
+				\t\t\t\tgetCachedVehicleResource(carNumber, totalCars, true);
+				\t\t\t}
+				\t\t}
+				\t\treturn solidShapes.get(newCarNumber, newTotalCars, wait);
+				\t}
+
+				\tpublic void queue(StoredMatrixTransformations storedMatrixTransformations, VehicleExtension vehicle, int carNumber, int totalCars, int light, boolean noOpenDoorways) {
+				""");
+		content = replace(content, "\tprivate static final boolean[][] CHRISTMAS_LIGHT_STAGES = {\n", "\tprivate final org.mtr.mod.solid.CarShapeCache solidShapes = new org.mtr.mod.solid.CarShapeCache();\n\n\tprivate static final boolean[][] CHRISTMAS_LIGHT_STAGES = {\n");
+		write(javaOutput.resolve("mod/resource/VehicleResource.java"), content);
+
+		content = read(mtrRoot.resolve("fabric/src/main/java/org/mtr/mod/resource/OptimizedModelWrapper.java"));
+		content = replace(content, "\t\tprivate final OptimizedModel.MaterialGroup materialGroup;\n", "\t\tfinal OptimizedModel.MaterialGroup materialGroup;\n");
+		write(javaOutput.resolve("mod/resource/OptimizedModelWrapper.java"), content);
 	}
 
 	/**
@@ -238,6 +330,18 @@ public final class SourceGenerator {
 			throw new IllegalStateException(String.format("The original source has changed, cannot find: %s", target));
 		}
 		return content.replace(target, replacement);
+	}
+
+	/**
+	 * Removes everything from the start text until the end text, which is kept.
+	 */
+	private static String remove(String content, String start, String end) {
+		final int startIndex = content.indexOf(start);
+		final int endIndex = startIndex < 0 ? -1 : content.indexOf(end, startIndex);
+		if (endIndex < 0) {
+			throw new IllegalStateException(String.format("The original source has changed, cannot find: %s ... %s", start, end));
+		}
+		return content.substring(0, startIndex) + content.substring(endIndex);
 	}
 
 	/**
